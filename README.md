@@ -16,6 +16,7 @@ The site uses hash routes, so it works on GitHub Pages without a server.
 | `#/tools` | AI tools we built and set up |
 | `#/tools/maestro` | Jumps to one tool card |
 | `#/tools/sp-calculator` | The SP calculator |
+| `#/rhythm` | Team rhythm: weekly meetings, Peer Review and the team chats |
 | `#/lost` | "I'm lost": where things live in the team |
 | `#/lost/terms` | Glossary |
 
@@ -42,6 +43,6 @@ The pages are marked `noindex, nofollow`. Search engines should skip them, but a
 
 ## Where things are
 
-- `src/app/App.tsx` holds all pages, data and copy: `stagesData` (stages), `toolsData` (tools), `lostSections` (the "I'm lost" page) and `glossary` (terms).
+- `src/app/App.tsx` holds all pages, data and copy: `stagesData` (stages), `toolsData` (tools), `lostSections` (the "I'm lost" page), `rhythmSections` (team rhythm) and `glossary` (terms).
 - `public/sp-calculator-main/` is the old standalone SP calculator. It is still served at `/sp-calculator-main/`.
 - `src/app/components/ui/` and `default_shadcn_theme.css` are leftovers from the original Figma Make export. The site does not use them.

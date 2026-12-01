@@ -1,11 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { AnimatePresence, MotionConfig, motion, useInView, useReducedMotion, useScroll, useTransform } from 'motion/react';
-import { ChevronDown, LifeBuoy, Search, X } from 'lucide-react';
+import { CalendarDays, ChevronDown, Ellipsis, Globe, LifeBuoy, Search, X } from 'lucide-react';
 import logoUrl from '../assets/logo.svg';
 
 type Language = 'en' | 'ru';
-type Page = 'workflow' | 'tools' | 'lost';
+type Page = 'workflow' | 'tools' | 'rhythm' | 'lost';
 type ViewMode = 'cards' | 'table';
 
 const ACCENT = '#007a3b';
@@ -23,6 +23,11 @@ interface ResourceLink {
   url: string;
 }
 
+interface InternalLink {
+  label: string;
+  to: string;
+}
+
 interface Stage {
   number: string;
   title: string;
@@ -38,11 +43,14 @@ interface Stage {
   methodLabel?: string;
   methodology?: MethodologyStep[];
   resourceLink?: ResourceLink;
+  hint?: InternalLink;
+  rules?: { label: string; steps: MethodologyStep[] };
 }
 
 type Route =
   | { page: 'workflow'; view: ViewMode; stage: string | null }
   | { page: 'tools'; tool: string | null }
+  | { page: 'rhythm' }
   | { page: 'lost'; section: string | null };
 
 function detectLanguage(): Language {
@@ -59,6 +67,7 @@ function parseHash(hash: string): { route: Route; lang: Language | null } {
   const lang: Language | null = langParam === 'ru' || langParam === 'en' ? langParam : null;
   const [first, second] = path.split('/').filter(Boolean);
   if (first === 'tools') return { route: { page: 'tools', tool: second ?? null }, lang };
+  if (first === 'rhythm') return { route: { page: 'rhythm' }, lang };
   if (first === 'lost') return { route: { page: 'lost', section: second ?? null }, lang };
   const stage = second && /^stage-0[1-6]$/.test(second) ? second.slice(6) : null;
   return { route: { page: 'workflow', view: second === 'table' ? 'table' : 'cards', stage }, lang };
@@ -184,6 +193,24 @@ const glossary: GlossaryTerm[] = [
     def: {
       en: 'cTrader under a broker’s own brand: its logo, colours and icons on every platform.',
       ru: 'cTrader под собственным брендом брокера: его логотип, цвета и иконки на каждой платформе.'
+    }
+  },
+  {
+    id: 'topfx',
+    term: { en: 'TopFX', ru: 'TopFX' },
+    match: ['TopFX'],
+    def: {
+      en: 'Our own broker. Not a separate platform: it is the broker version of cTrader, where only TopFX accounts work, while the regular app supports many brokers.',
+      ru: 'Наш собственный брокер. Не отдельная платформа, а брокерская версия cTrader: в ней работают только аккаунты TopFX, тогда как обычное приложение поддерживает разных брокеров.'
+    }
+  },
+  {
+    id: 'peer-review',
+    term: { en: 'Product Design Peer Review', ru: 'Product Design Peer Review' },
+    match: ['Peer Review'],
+    def: {
+      en: 'A weekly post in the chat. Each designer has their own day to share screens, findings and forks. Other teams take solutions from here, and reports are built from these posts.',
+      ru: 'Еженедельная публикация в чате. У каждого дизайнера свой день: экраны, находки, развилки. Отсюда другие команды берут решения, и из этих постов собираются отчёты.'
     }
   }
 ];
@@ -420,6 +447,7 @@ export default function App() {
             ? <SpCalculator language={language} onBack={() => navigate('tools')} />
             : <ToolsView language={language} onStage={n => navigate(`workflow/stage-${n}`)} onOpenCalculator={() => navigate('tools/sp-calculator')} />
         )}
+        {route.page === 'rhythm' && <RhythmView language={language} />}
         {route.page === 'lost' && <LostView language={language} />}
         {!calcOpen && <Footer language={language} />}
         <GlossaryPanel open={glossaryState.open} focusId={glossaryState.focusId} onClose={closeGlossary} />
@@ -443,6 +471,37 @@ const lostText = {
   }
 };
 
+function NavLink({
+  to, active, children, className = 'inline-flex'
+}: {
+  to: string;
+  active: boolean;
+  children: ReactNode;
+  className?: string;
+}) {
+  const { linkTo, navigate } = useApp();
+  return (
+    <a
+      href={linkTo(to)}
+      onClick={e => { e.preventDefault(); navigate(to); }}
+      className={`relative px-2 sm:px-4 min-h-[44px] items-center whitespace-nowrap transition-colors text-[0.875rem] sm:text-[1rem] ${
+        active ? 'text-[#1d1d1f]' : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+      } ${className}`}
+      style={{ fontWeight: active ? 600 : 500 }}
+    >
+      {children}
+      {active && <span className="absolute left-2 right-2 sm:left-4 sm:right-4 -bottom-[10px] h-0.5 rounded-full bg-[#1d1d1f]" />}
+    </a>
+  );
+}
+
+const navText = {
+  workflow: { en: 'AI Workflow', ru: 'AI-воркфлоу' },
+  tools: { en: 'Tools', ru: 'Инструменты' },
+  rhythm: { en: 'Team rhythm', ru: 'Ритм команды' },
+  more: { en: 'More', ru: 'Ещё' }
+};
+
 function TopBar({
   language, setLanguage, page
 }: {
@@ -451,11 +510,31 @@ function TopBar({
   page: Page;
 }) {
   const { linkTo, navigate } = useApp();
-  const links: { page: Page; label: Record<Language, string> }[] = [
-    { page: 'workflow', label: { en: 'AI Workflow', ru: 'AI-воркфлоу' } },
-    { page: 'tools',    label: { en: 'Tools',       ru: 'Инструменты' } },
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLDivElement>(null);
+  const nextLanguage: Language = language === 'en' ? 'ru' : 'en';
+  const moreActive = page === 'rhythm' || page === 'lost';
+
+  useEffect(() => { setMoreOpen(false); }, [page]);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (!moreRef.current?.contains(e.target as Node)) setMoreOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMoreOpen(false); };
+    document.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [moreOpen]);
+
+  const moreItems: { to: Page; label: Record<Language, string>; icon: ReactNode }[] = [
+    { to: 'rhythm', label: navText.rhythm, icon: <CalendarDays size={18} /> },
+    { to: 'lost', label: lostText.nav, icon: <LifeBuoy size={18} /> }
   ];
-  const lostActive = page === 'lost';
 
   return (
     <header
@@ -467,59 +546,128 @@ function TopBar({
           href={linkTo('workflow')}
           onClick={e => { e.preventDefault(); navigate('workflow'); }}
           aria-label="SW Design Team"
-          className="inline-flex items-center gap-2.5 min-h-[44px] justify-self-start"
+          className="inline-flex items-center min-h-[44px] justify-self-start"
         >
           <img src={logoUrl} alt="SW Design Team" className="h-8 sm:h-9 w-auto max-w-none shrink-0 block" />
         </a>
 
         <nav className="flex gap-1 justify-self-center">
-          {links.map(l => {
-            const active = page === l.page;
-            return (
-              <a
-                key={l.page}
-                href={linkTo(l.page)}
-                onClick={e => { e.preventDefault(); navigate(l.page); }}
-                className={`relative px-2 sm:px-4 min-h-[44px] inline-flex items-center whitespace-nowrap transition-colors text-[0.875rem] sm:text-[1rem] ${
-                  active ? 'text-[#1d1d1f]' : 'text-[#6e6e73] hover:text-[#1d1d1f]'
-                }`}
-                style={{ fontWeight: active ? 600 : 500 }}
+          <NavLink to="workflow" active={page === 'workflow'}>{navText.workflow[language]}</NavLink>
+          <NavLink to="tools" active={page === 'tools'}>{navText.tools[language]}</NavLink>
+          <NavLink to="rhythm" active={page === 'rhythm'} className="hidden md:inline-flex">{navText.rhythm[language]}</NavLink>
+
+          <div ref={moreRef} className="relative md:hidden">
+            <button
+              onClick={() => setMoreOpen(v => !v)}
+              aria-label={navText.more[language]}
+              aria-haspopup="menu"
+              aria-expanded={moreOpen}
+              className="relative px-2 min-h-[44px] min-w-[44px] inline-flex items-center justify-center"
+              style={{ border: 'none', background: 'none', cursor: 'pointer', color: moreActive ? '#1d1d1f' : '#6e6e73' }}
+            >
+              <Ellipsis size={20} />
+              {moreActive && <span className="absolute left-2 right-2 -bottom-[10px] h-0.5 rounded-full bg-[#1d1d1f]" />}
+            </button>
+            {moreOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 top-full mt-2 w-56 rounded-2xl bg-white p-1.5 shadow-[0_8px_32px_rgba(0,0,0,0.14)]"
               >
-                {l.label[language]}
-                {active && <span className="absolute left-2 right-2 sm:left-4 sm:right-4 -bottom-[10px] h-0.5 rounded-full bg-[#1d1d1f]" />}
-              </a>
-            );
-          })}
+                {moreItems.map(item => (
+                  <a
+                    key={item.to}
+                    role="menuitem"
+                    href={linkTo(item.to)}
+                    onClick={e => { e.preventDefault(); setMoreOpen(false); navigate(item.to); }}
+                    className="flex items-center gap-3 px-3 min-h-[44px] rounded-xl hover:bg-[#f5f5f7] transition-colors"
+                    style={{ fontSize: '1rem', fontWeight: page === item.to ? 600 : 500 }}
+                  >
+                    {item.icon}
+                    {item.label[language]}
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
         </nav>
 
         <div className="flex items-center gap-1 justify-self-end">
-          <a
-            href={linkTo('lost')}
-            onClick={e => { e.preventDefault(); navigate('lost'); }}
-            aria-label={lostText.nav[language]}
-            className={`relative px-2 sm:px-3 min-h-[44px] inline-flex items-center gap-2 whitespace-nowrap transition-colors ${
-              lostActive ? 'text-[#1d1d1f]' : 'text-[#6e6e73] hover:text-[#1d1d1f]'
-            }`}
-            style={{ fontSize: '1rem', fontWeight: lostActive ? 600 : 500 }}
-          >
+          <NavLink to="lost" active={page === 'lost'} className="hidden md:inline-flex gap-2 sm:px-3">
             <LifeBuoy size={18} />
-            <span className="hidden md:inline">{lostText.nav[language]}</span>
-            {lostActive && <span className="absolute left-2 right-2 sm:left-3 sm:right-3 -bottom-[10px] h-0.5 rounded-full bg-[#1d1d1f]" />}
-          </a>
+            {lostText.nav[language]}
+          </NavLink>
           <button
-            onClick={() => setLanguage(language === 'en' ? 'ru' : 'en')}
-            className="h-11 px-1.5 sm:px-3 rounded-full flex items-center gap-1 hover:bg-white/80 transition-colors"
+            onClick={() => setLanguage(nextLanguage)}
+            className="h-11 px-2 sm:px-3 rounded-full inline-flex items-center gap-1.5 hover:bg-white/80 transition-colors"
             aria-label={language === 'en' ? 'Switch to Russian' : 'Переключить на английский'}
             style={{ border: 'none', background: 'none', cursor: 'pointer', fontSize: '0.875rem', fontWeight: 600 }}
           >
-            <span className="sm:hidden" style={{ color: '#1d1d1f' }}>{language === 'en' ? 'RU' : 'EN'}</span>
-            <span className="hidden sm:inline" style={{ color: language === 'en' ? '#1d1d1f' : '#6e6e73' }}>EN</span>
-            <span className="hidden sm:inline" aria-hidden style={{ color: '#6e6e73' }}>/</span>
-            <span className="hidden sm:inline" style={{ color: language === 'ru' ? '#1d1d1f' : '#6e6e73' }}>RU</span>
+            <Globe size={16} className="hidden sm:block" />
+            {nextLanguage.toUpperCase()}
           </button>
         </div>
       </div>
     </header>
+  );
+}
+
+function MethodBlock({
+  label, steps, defaultOpen = false
+}: {
+  label: string;
+  steps: MethodologyStep[];
+  defaultOpen?: boolean;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div>
+      <button
+        onClick={() => setOpen(v => !v)}
+        aria-expanded={open}
+        className={`${pillBase} hover:opacity-75`}
+        style={{ backgroundColor: `${ACCENT}15`, color: ACCENT, border: 'none', cursor: 'pointer', fontSize: '0.875rem', fontWeight: 500 }}
+      >
+        {label}
+        <ChevronDown size={14} style={{ transform: open ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.25s' }} />
+      </button>
+      {open && (
+        <div className="space-y-2 mt-4">
+          {steps.map((item, i) => (
+            <div key={i} className="rounded-2xl px-5 py-4" style={{ backgroundColor: `${ACCENT}0d` }}>
+              <div className="flex items-center gap-2.5 mb-1.5">
+                <span className="text-[0.875rem] font-semibold tabular-nums" style={{ color: ACCENT }}>{i + 1}</span>
+                {item.link ? (
+                  <a href={item.link} target="_blank" rel="noopener noreferrer"
+                    className="font-semibold hover:underline"
+                    style={{ fontSize: '1rem', color: ACCENT }}>
+                    {item.title}
+                  </a>
+                ) : (
+                  <p className="font-semibold text-[#1d1d1f]" style={{ fontSize: '1rem' }}>{item.title}</p>
+                )}
+              </div>
+              <p className="text-[#6e6e73] leading-relaxed" style={{ fontSize: '0.875rem', paddingLeft: '1.375rem' }}>
+                <Gloss>{item.description}</Gloss>
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function StageHint({ hint }: { hint: InternalLink }) {
+  const { linkTo, navigate } = useApp();
+  return (
+    <a
+      href={linkTo(hint.to)}
+      onClick={e => { e.preventDefault(); navigate(hint.to); }}
+      className={`${pillLink} mt-3`}
+      style={{ backgroundColor: `${ACCENT}0d`, color: ACCENT }}
+    >
+      {hint.label}
+    </a>
   );
 }
 
@@ -688,6 +836,7 @@ const stagesData: Record<Language, Stage[]> = {
       isCore: true,
       coreLabel: 'Core Stage',
       methodLabel: 'Method: Progressive JPG',
+      hint: { label: 'You can bring the draft to the Friday meeting', to: 'rhythm' },
       methodology: [
         {
           title: 'Block diagrams',
@@ -727,7 +876,15 @@ const stagesData: Record<Language, Stage[]> = {
           description: 'After the main flow is done: define transitions and animations for the key screens. Export specs for the developer.',
           link: 'https://motion-atlas-web.vercel.app/'
         }
-      ]
+      ],
+      rules: {
+        label: 'Design system rules',
+        steps: [
+          { title: 'Deprecated components', description: 'Components marked 🚫 are deprecated. Each one has a replacement in the same library.' },
+          { title: 'accent/* is for meaning only', description: 'Use it for P&L, errors and buy/sell. Do not use it as a normal selected state.' },
+          { title: 'Background layers go in order', description: 'background/secondary → background/primary → buttonBackground/*.' }
+        ]
+      }
     },
     {
       number: '05',
@@ -831,6 +988,7 @@ const stagesData: Record<Language, Stage[]> = {
       isCore: true,
       coreLabel: 'Основной этап',
       methodLabel: 'Метод Progressive JPG:',
+      hint: { label: 'Драфт можно обсудить на пятничной встрече', to: 'rhythm' },
       methodology: [
         {
           title: 'Блок-схемы',
@@ -870,7 +1028,15 @@ const stagesData: Record<Language, Stage[]> = {
           description: 'После основного флоу: определить переходы и анимации для ключевых экранов. Подготовить спеки для разработчика.',
           link: 'https://motion-atlas-web.vercel.app/'
         }
-      ]
+      ],
+      rules: {
+        label: 'Правила дизайн-системы',
+        steps: [
+          { title: 'Устаревшие компоненты', description: 'Компоненты с 🚫 устарели. У каждого есть замена в той же библиотеке.' },
+          { title: 'accent/* — только для смысла', description: 'P&L, ошибки, buy/sell. Не использовать как обычное selected-состояние.' },
+          { title: 'Слои фона идут по порядку', description: 'background/secondary → background/primary → buttonBackground/*.' }
+        ]
+      }
     },
     {
       number: '05',
@@ -930,14 +1096,14 @@ const stagesData: Record<Language, Stage[]> = {
 
 interface Tool {
   id: string;
-  name: string;
+  name: string | Record<Language, string>;
   status: 'live' | 'wip';
-  group: 'workflow' | 'other';
   description: Record<Language, string>;
   stages?: string[];
   commands?: string[];
   links?: { label: Record<Language, string>; url: string }[];
   internal?: 'calculator';
+  setup?: { label: Record<Language, string>; steps: { title: Record<Language, string>; description: Record<Language, string>; link?: string }[] };
 }
 
 const toolsText = {
@@ -949,8 +1115,6 @@ const toolsText = {
   live: { en: 'Live', ru: 'Работает' },
   wip: { en: 'In progress', ru: 'В работе' },
   stage: { en: 'Stage', ru: 'Этап' },
-  groupWorkflow: { en: 'Used in the workflow', ru: 'В воркфлоу' },
-  groupOther: { en: 'Beyond the workflow', ru: 'Вне воркфлоу' },
   openCalculator: { en: 'Open calculator', ru: 'Открыть калькулятор' }
 };
 
@@ -959,20 +1123,66 @@ const toolsData: Tool[] = [
     id: 'maestro',
     name: 'Maestro',
     status: 'live',
-    group: 'workflow',
     stages: ['02', '03'],
     description: {
       en: 'AI product assistant on top of Claude Code, connected to YouTrack, GitLab, Amplitude and Figma. Takes a feature from research to a spec, wireframes and published tasks. Also builds landing pages, slides and decks.',
       ru: 'AI-ассистент поверх Claude Code с интеграциями YouTrack, GitLab, Amplitude и Figma. Ведёт фичу от ресерча до спеки, вайрфреймов и опубликованных задач. Также собирает лендинги, слайды и презентации.'
     },
     commands: ['/cortana', '/research', '/wireframe-*', '/studio-general', '/publish'],
+    setup: {
+      label: { en: 'How to set up', ru: 'Как подключить' },
+      steps: [
+        {
+          title: { en: 'Install Maestro', ru: 'Поставить Maestro' },
+          description: {
+            en: 'Instructions for macOS and Windows are on ctrader-maestro.pages.dev. The installer sets up the dependencies and asks for your tokens.',
+            ru: 'Инструкция для macOS и Windows на ctrader-maestro.pages.dev. Установщик поднимет зависимости и спросит токены.'
+          },
+          link: 'https://ctrader-maestro.pages.dev/'
+        },
+        {
+          title: { en: 'YouTrack token', ru: 'Токен YouTrack' },
+          description: {
+            en: 'Create a permanent token: Profile → Account Security → Permanent Tokens.',
+            ru: 'Создать permanent token: Profile → Account Security → Permanent Tokens.'
+          }
+        },
+        {
+          title: { en: 'GitLab token (optional)', ru: 'Токен GitLab (по желанию)' },
+          description: {
+            en: 'Without it Maestro works, with less context about the code. Name it ctrader-maestro-mcp, scopes read_api and read_repository, one year.',
+            ru: 'Без него Maestro работает, просто с меньшим контекстом по коду. Имя ctrader-maestro-mcp, scopes read_api и read_repository, срок год.'
+          }
+        },
+        {
+          title: { en: 'First run', ru: 'Первый запуск' },
+          description: {
+            en: 'Run /cortana on a small practice feature to see the whole cycle from spec to wireframe.',
+            ru: 'Прогнать /cortana на маленькой учебной фиче: увидишь весь цикл от спеки до вайрфрейма.'
+          }
+        },
+        {
+          title: { en: 'Your first wireframe', ru: 'Первый вайрфрейм' },
+          description: {
+            en: 'Build a wireframe with the command of your lane (for example /studio-mobile) and deploy it with /studio-deploy.',
+            ru: 'Сделать вайрфрейм командой своего лейна (например, /studio-mobile) и задеплоить через /studio-deploy.'
+          }
+        },
+        {
+          title: { en: 'Reference tickets', ru: 'Эталонные тикеты' },
+          description: {
+            en: 'Read a few examples in knowledge-base/examples/yt-tickets/ to see how we write tasks.',
+            ru: 'Прочитать пару примеров в knowledge-base/examples/yt-tickets/: так у нас принято ставить задачи.'
+          }
+        }
+      ]
+    },
     links: [{ label: { en: 'Open Maestro', ru: 'Открыть Maestro' }, url: 'https://ctrader-maestro.pages.dev/' }]
   },
   {
     id: 'art-director',
     name: 'SW Art Director',
     status: 'live',
-    group: 'workflow',
     stages: ['04'],
     description: {
       en: 'ChatGPT agent that generates on-brand 3D illustrations in the Soft Glass style: product visuals, empty states, onboarding, marketing. It always shows a grid of light options first and makes the dark variant after you approve one.',
@@ -988,7 +1198,6 @@ const toolsData: Tool[] = [
     id: 'motion-atlas',
     name: 'Motion Atlas',
     status: 'live',
-    group: 'workflow',
     stages: ['04'],
     description: {
       en: 'Our tool to configure animations, preview them and hand them off to development.',
@@ -1000,7 +1209,6 @@ const toolsData: Tool[] = [
     id: 'sp-calculator',
     name: 'SP Calculator',
     status: 'live',
-    group: 'workflow',
     description: {
       en: 'Estimate a design task in story points (SP) by choosing which workflow stages it needs. 1 SP is about 4–5 hours; one person has 16 SP per week.',
       ru: 'Оценка дизайн-задачи в story points (SP) по нужным этапам воркфлоу. 1 SP — примерно 4–5 часов, на человека приходится 16 SP в неделю.'
@@ -1011,18 +1219,38 @@ const toolsData: Tool[] = [
     id: 'assets-generator',
     name: 'Broker Assets Generator',
     status: 'live',
-    group: 'other',
     description: {
-      en: 'One broker logo plus brand colours gives the full tree of 245 white-label assets for every cTrader platform, and a branded PDF deck for sales. From hours of manual work to about 4 minutes.',
-      ru: 'Логотип брокера и брендовые цвета превращаются в 245 white-label ассетов для всех платформ cTrader и branded PDF-презентацию для sales. Вместо часов ручной работы — около 4 минут.'
+      en: 'One broker logo plus brand colours gives the full tree of 245 white-label assets for every cTrader platform. From hours of manual work to about 4 minutes.',
+      ru: 'Логотип брокера и брендовые цвета превращаются в 245 white-label ассетов для всех платформ cTrader. Вместо часов ручной работы — около 4 минут.'
     },
-    links: [{ label: { en: 'Open generator', ru: 'Открыть генератор' }, url: 'https://assets-generator-prod.swdesign.workers.dev/login' }]
+    links: [{ label: { en: 'Open generator', ru: 'Открыть генератор' }, url: 'https://assets-generator.vibe.spotwa.re/' }]
+  },
+  {
+    id: 'presentation-generator',
+    name: { en: 'Presentation Generator', ru: 'Генератор презентаций' },
+    color: '#0071e3',
+    status: 'live',
+    description: {
+      en: 'Upload a broker logo and name, see how the brand looks across all cTrader apps and platforms, and download a ready presentation. Send the link straight to brokers so they can try branding themselves.',
+      ru: 'Загрузите логотип и название брокера, посмотрите, как бренд выглядит во всех приложениях и на всех платформах cTrader, и скачайте готовую презентацию. Ссылку можно отправлять брокерам напрямую: они сами пробуют варианты брендинга и сразу видят результат.'
+    },
+    links: [{ label: { en: 'Open generator', ru: 'Открыть генератор' }, url: 'https://masrus.github.io/ai-in-design-team/branding-sop/#presentation' }]
+  },
+  {
+    id: 'feedback-analyzer',
+    name: { en: 'Feedback Analyzer', ru: 'Фидбек Аналайзер' },
+    color: '#0071e3',
+    status: 'live',
+    description: {
+      en: 'Analyses app reviews in the store. Password protected; designers have the password.',
+      ru: 'Анализирует отзывы в сторе. Доступ по паролю, пароль у дизайнеров.'
+    },
+    links: [{ label: { en: 'Open Feedback Analyzer', ru: 'Открыть Фидбек Аналайзер' }, url: 'https://feedback-analyzer.swdesign.workers.dev/' }]
   },
   {
     id: 'studio-product',
     name: 'studio-product',
     status: 'live',
-    group: 'other',
     description: {
       en: 'Converts competitor UI into the Spotware Design System and generates a working frontend.',
       ru: 'Конвертирует UI конкурентов в Spotware Design System и генерирует рабочий фронтенд.'
@@ -1033,7 +1261,6 @@ const toolsData: Tool[] = [
     id: 'studio-cadmin',
     name: 'studio-cadmin',
     status: 'wip',
-    group: 'other',
     description: {
       en: 'Generates interfaces for products where a UX/UI mistake is cheap. Works reliably only for cTrader so far.',
       ru: 'Генерирует интерфейсы для продуктов с низкой ценой UX/UI-ошибки. Пока стабильно работает только для cTrader.'
@@ -1044,7 +1271,6 @@ const toolsData: Tool[] = [
     id: 'design-system',
     name: 'AI-ready Design System',
     status: 'wip',
-    group: 'other',
     description: {
       en: 'Our Design System prepared for AI tools such as Figma Make, so generated screens use real components.',
       ru: 'Наша Design System, подготовленная для AI-инструментов вроде Figma Make, чтобы сгенерированные экраны использовали настоящие компоненты.'
@@ -1078,7 +1304,7 @@ function ToolCard({
       </div>
 
       <h3 className="mb-2" style={{ fontSize: '1.5rem', fontWeight: 600, lineHeight: 1.2, letterSpacing: '-0.01em' }}>
-        {tool.name}
+        {typeof tool.name === 'string' ? tool.name : tool.name[language]}
       </h3>
       <p className="text-[#6e6e73] leading-relaxed" style={{ fontSize: '1rem' }}>
         <Gloss>{tool.description[language]}</Gloss>
@@ -1092,6 +1318,15 @@ function ToolCard({
         </div>
       )}
 
+      {tool.setup && (
+        <div className="mt-4">
+          <MethodBlock
+            label={tool.setup.label[language]}
+            steps={tool.setup.steps.map(st => ({ title: st.title[language], description: st.description[language], link: st.link }))}
+          />
+        </div>
+      )}
+
       {(tool.links || tool.internal || tool.stages) && (
         <div className="flex flex-wrap gap-2 mt-5">
           {tool.stages?.map(st => (
@@ -1101,7 +1336,7 @@ function ToolCard({
               className={pillLink}
               style={{ backgroundColor: `${ACCENT}0d`, color: ACCENT, border: 'none', cursor: 'pointer' }}
             >
-              {toolsText.stage[language]} {st} →
+              {toolsText.stage[language]} {st}
             </button>
           ))}
           {tool.internal === 'calculator' && (
@@ -1110,7 +1345,7 @@ function ToolCard({
               className={pillLink}
               style={{ backgroundColor: `${ACCENT}0d`, color: ACCENT, border: 'none', cursor: 'pointer' }}
             >
-              {toolsText.openCalculator[language]} →
+              {toolsText.openCalculator[language]}
             </button>
           )}
           {tool.links?.map(l => (
@@ -1122,7 +1357,7 @@ function ToolCard({
               className={pillLink}
               style={{ backgroundColor: `${ACCENT}0d`, color: ACCENT }}
             >
-              {l.label[language]} ↗
+              {l.label[language]}
             </a>
           ))}
         </div>
@@ -1138,11 +1373,6 @@ function ToolsView({
   onStage: (number: string) => void;
   onOpenCalculator: () => void;
 }) {
-  const groups = [
-    { key: 'workflow', label: toolsText.groupWorkflow },
-    { key: 'other', label: toolsText.groupOther },
-  ] as const;
-
   return (
     <section className="px-6" style={{ paddingTop: 80, paddingBottom: 128 }}>
       <div className="max-w-5xl mx-auto">
@@ -1160,36 +1390,37 @@ function ToolsView({
           {toolsText.subtitle[language]}
         </p>
 
-        {groups.map(g => (
-          <div key={g.key} className="mb-12 last:mb-0">
-            <h2 className="mb-5" style={{ fontSize: '0.875rem', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#6e6e73' }}>
-              {g.label[language]}
-            </h2>
-            <div className="grid md:grid-cols-2 gap-6">
-              {toolsData.filter(t => t.group === g.key).map((tool, i) => (
-                <ToolCard
-                  key={tool.name}
-                  tool={tool}
-                  index={i}
-                  language={language}
-                  onStage={onStage}
-                  onOpenCalculator={onOpenCalculator}
-                />
-              ))}
-            </div>
-          </div>
-        ))}
+        <div className="grid md:grid-cols-2 gap-6">
+          {toolsData.map((tool, i) => (
+            <ToolCard
+              key={tool.id}
+              tool={tool}
+              index={i}
+              language={language}
+              onStage={onStage}
+              onOpenCalculator={onOpenCalculator}
+            />
+          ))}
+        </div>
       </div>
     </section>
   );
 }
 
-interface LostItem {
+interface LostRowItem {
   label: Record<Language, string>;
   text: Record<Language, string>;
+  meta?: Record<Language, string>;
+  emoji?: string;
   to?: string;
   href?: string;
 }
+
+interface LostHeading {
+  heading: Record<Language, string>;
+}
+
+type LostItem = LostRowItem | LostHeading;
 
 interface LostSection {
   id: string;
@@ -1199,6 +1430,9 @@ interface LostSection {
 }
 
 const T = (en: string, ru: string): Record<Language, string> => ({ en, ru });
+
+const FIGMA = 'https://www.figma.com/files/1319594932253726065';
+const YT = 'https://yt.ctrader.com/projects';
 
 const lostSections: LostSection[] = [
   {
@@ -1216,6 +1450,11 @@ const lostSections: LostSection[] = [
         to: 'workflow/stage-03'
       },
       {
+        label: T('Team rhythm', 'Ритм команды'),
+        text: T('Weekly meetings, Peer Review and the team chats.', 'Встречи, Peer Review и чаты команды.'),
+        to: 'rhythm'
+      },
+      {
         label: T('AI tools', 'AI-инструменты'),
         text: T('Everything we built and set up with AI, with links.', 'Всё, что мы сделали и настроили через AI, со ссылками.'),
         to: 'tools'
@@ -1224,6 +1463,11 @@ const lostSections: LostSection[] = [
         label: T('Maestro', 'Maestro'),
         text: T('Our AI product assistant: research, spec, wireframes, published tasks.', 'Наш AI-ассистент для продукта: ресерч, спека, вайрфреймы, опубликованные задачи.'),
         to: 'tools/maestro'
+      },
+      {
+        label: T('AI in the design team', 'AI в дизайн-команде'),
+        text: T('An overview of what the team has built and set up around AI: goals and results.', 'Обзор того, что команда уже собрала и настроила вокруг AI: цели и результаты.'),
+        href: 'https://masrus.github.io/ai-in-design-team/'
       },
       {
         label: T('Estimate a task', 'Оценить задачу'),
@@ -1245,23 +1489,43 @@ const lostSections: LostSection[] = [
       'Задачи живут в YouTrack, в группе проектов Design Team. Проект выбирается по направлению.'
     ),
     items: [
-      { label: T('MD', 'MD'), text: T('Design: Mobile. Mobile apps.', 'Design: Mobile. Мобильные приложения.'), href: 'https://yt.ctrader.com/projects/MD' },
-      { label: T('DWM', 'DWM'), text: T('Design: cTrader Web, Mac, Windows. Everything about desktop cTrader.', 'Design: cTrader Web, Mac, Windows. Всё по десктопному cTrader.'), href: 'https://yt.ctrader.com/projects/DWM' },
-      { label: T('DST', 'DST'), text: T('Design: Store. The web store and the store inside the app.', 'Design: Store. Веб-стор и стор внутри приложения.'), href: 'https://yt.ctrader.com/projects/DST' },
-      { label: T('DC', 'DC'), text: T('Design: cAdmin. The broker back-office, and cBridge.', 'Design: cAdmin. Брокерский бэк-офис, там же cBridge.'), href: 'https://yt.ctrader.com/projects/DC' },
-      { label: T('DSB', 'DSB'), text: T('Design: Sandbox. Our own broker.', 'Design: Sandbox. Наш собственный брокер.'), href: 'https://yt.ctrader.com/projects/DSB' },
-      { label: T('XD', 'XD'), text: T('Branding Design. Branding and presentations only.', 'Branding Design. Только брендинг и подготовка презентаций.'), href: 'https://yt.ctrader.com/projects/XD' },
-      { label: T('DSGN', 'DSGN'), text: T('The general design project and the team knowledge base.', 'Общий дизайнерский проект и база знаний команды.'), href: 'https://yt.ctrader.com/projects/DSGN/articles/DSGN-A-5/DSGN-Knowledge-Base' }
+      { label: T('MD', 'MD'), text: T('Design: Mobile. Mobile apps.', 'Design: Mobile. Мобильные приложения.'), href: `${YT}/MD` },
+      { label: T('DWM', 'DWM'), text: T('Design: cTrader Web, Mac, Windows. Everything about desktop cTrader.', 'Design: cTrader Web, Mac, Windows. Всё по десктопному cTrader.'), href: `${YT}/DWM` },
+      { label: T('DST', 'DST'), text: T('Design: Store. The web store and the store inside the app.', 'Design: Store. Веб-стор и стор внутри приложения.'), href: `${YT}/DST` },
+      { label: T('DC', 'DC'), text: T('Design: cAdmin. The broker back-office, and cBridge.', 'Design: cAdmin. Брокерский бэк-офис, там же cBridge.'), href: `${YT}/DC` },
+      { label: T('DSB', 'DSB'), text: T('Design: Sandbox. Our own broker, TopFX.', 'Design: Sandbox. Наш брокер TopFX.'), href: `${YT}/DSB` },
+      { label: T('XD', 'XD'), text: T('Branding Design. Branding and presentations only.', 'Branding Design. Только брендинг и подготовка презентаций.'), href: `${YT}/XD` },
+      { label: T('DSGN', 'DSGN'), text: T('The general design project and the team knowledge base.', 'Общий дизайнерский проект и база знаний команды.'), href: `${YT}/DSGN/articles/DSGN-A-5/DSGN-Knowledge-Base` }
     ]
   },
   {
     id: 'files',
     title: T('Where files and design systems live', 'Где макеты и дизайн-системы'),
+    intro: T(
+      'Figma, team “Designers”. Folders follow the directions.',
+      'Figma, команда «Designers». Папки собраны по направлениям.'
+    ),
     items: [
-      {
-        label: T('Figma', 'Figma'),
-        text: T('Team “Designers”. Each direction has its own folders: Mobile, Desktop & Web, macOS, Store, Marketing, cTrader Admin, Presentations.', 'Команда «Designers». У каждого направления свои папки: Mobile, Desktop & Web, macOS, Store, Marketing, cTrader Admin, Presentations.')
-      },
+      { heading: T('Mobile', 'Основное для мобайла') },
+      { label: T('Mobile', 'Мобилки'), text: T('Product files of the mobile direction.', 'Продуктовые файлы мобильного направления.'), href: `${FIGMA}/folder/178868209` },
+      { label: T('Design systems', 'Дизайн-системы'), text: T('Summer 2025, Atlas and the other libraries.', 'Summer 2025, Atlas и остальные библиотеки.'), href: `${FIGMA}/folder/234556274` },
+      { label: T('TopFX', 'TopFX'), text: T('Our own broker.', 'Наш собственный брокер.'), href: `${FIGMA}/folder/625607062` },
+      { heading: T('Nearby and useful', 'Рядом и полезно') },
+      { label: T('For work', 'For work'), text: T('Working drafts.', 'Рабочие черновики.'), href: `${FIGMA}/folder/542492516` },
+      { label: T('Chartix', 'Chartix'), text: T('Graphs and charts.', 'Графики и чарты.'), href: `${FIGMA}/folder/701997111` },
+      { label: T('Copy', 'Copy'), text: T('Texts and copywriting.', 'Тексты и копирайт.'), href: `${FIGMA}/folder/293521006` },
+      { label: T('Desktop & Web', 'Десктоп и веб'), text: T('cTrader Web, Windows.', 'cTrader Web, Windows.'), href: `${FIGMA}/folder/202845346` },
+      { label: T('Mac cTrader', 'Mac cTrader'), text: T('The desktop app for macOS.', 'Десктопное приложение под macOS.'), href: `${FIGMA}/folder/182017255` },
+      { heading: T('Other directions', 'Другие направления') },
+      { label: T('Store', 'Store'), text: T('The web store and the store inside the app.', 'Веб-стор и стор внутри приложения.'), href: `${FIGMA}/folder/178854089` },
+      { label: T('cTrader Admin', 'cTrader Admin'), text: T('The broker back-office.', 'Брокерский бэк-офис.'), href: `${FIGMA}/folder/292909951` },
+      { label: T('Marketing', 'Маркетинг'), text: T('Landings, emails, promo.', 'Лендинги, письма, промо.'), href: `${FIGMA}/folder/182390712` },
+      { label: T('HR and internal products', 'HR и внутренние продукты'), text: T('Internal company tools.', 'Внутренние инструменты компании.'), href: `${FIGMA}/folder/448025425` },
+      { label: T('Mailer', 'Mailer'), text: T('Email campaigns.', 'Почтовые рассылки.'), href: `${FIGMA}/folder/287379096` },
+      { heading: T('Teams', 'Команды') },
+      { label: T('Designers', 'Designers'), text: T('The main team. All the folders above are inside it.', 'Основная команда — все папки выше внутри неё.'), href: `${FIGMA}/team/1319984029441159338` },
+      { label: T('cBridge', 'cBridge'), text: T('A separate team: cBridge, antifraud, internal CRM.', 'Отдельная команда: cBridge, antifraud, внутренняя CRM.'), href: `${FIGMA}/team/1472694981105698297` },
+      { heading: T('Design systems', 'Дизайн-системы') },
       {
         label: T('DS cTrader Summer 2025', 'DS cTrader Summer 2025'),
         text: T('The design system that ships in cTrader. The source of truth for product tasks.', 'Дизайн-система, которая реально используется в cTrader. Источник правды для продуктовых задач.')
@@ -1277,20 +1541,82 @@ const lostSections: LostSection[] = [
     ]
   },
   {
+    id: 'apps',
+    title: T('Apps to try', 'Приложения'),
+    intro: T(
+      'Install them and go through the main flows. It is the quickest way to learn the screens you design.',
+      'Поставь и пройди основные сценарии. Это самый быстрый способ узнать экраны, которые мы проектируем.'
+    ),
+    items: [
+      {
+        label: T('cTrader', 'cTrader'),
+        text: T('The main app, on the App Store.', 'Основное приложение, App Store.'),
+        href: 'https://apps.apple.com/cy/app/ctrader-cfd-trading-charts/id767428811'
+      },
+      {
+        label: T('TopFX cTrader, App Store', 'TopFX cTrader, App Store'),
+        text: T('The TopFX version of cTrader. Compare its branding and user experience with the regular app.', 'Версия cTrader для TopFX. Сравни её брендинг и пользовательский опыт с обычным приложением.'),
+        href: 'https://apps.apple.com/cy/app/topfx-ctrader-forex-stocks/id850238682'
+      },
+      {
+        label: T('TopFX cTrader, Google Play', 'TopFX cTrader, Google Play'),
+        text: T('The same app on Android.', 'То же приложение на Android.'),
+        href: 'https://play.google.com/store/apps/details?id=com.topfx.ct'
+      }
+    ]
+  },
+  {
+    id: 'access',
+    title: T('Access', 'Доступы'),
+    items: [
+      {
+        label: T('VPN', 'VPN'),
+        text: T('Needed for the test environment and internal resources. Open the instruction to set it up.', 'Нужен для тестового стенда и внутренних ресурсов. Как настроить — в инструкции.'),
+        href: 'https://docs.google.com/document/d/1PV8mOzwxy8EsVnvHBqOd4dQQ76HICid62UAaef-lIjc/edit'
+      },
+      {
+        label: T('Mobbin', 'Mobbin'),
+        text: T('A shared team account. The login is in the designers chat.', 'Общий аккаунт команды, доступ лежит в чате дизайнеров.')
+      },
+      {
+        label: T('Maestro', 'Maestro'),
+        text: T('Install steps and tokens are on the Maestro card.', 'Установка и токены описаны на карточке Maestro.'),
+        to: 'tools/maestro'
+      },
+      {
+        label: T('Equipment and licences', 'Техника и лицензии'),
+        text: T('Create a task in YouTrack, project NOC.', 'Задача в YouTrack, проект NOC.'),
+        href: `${YT}/NOC`
+      }
+    ]
+  },
+  {
+    id: 'company',
+    title: T('About the company and Cyprus', 'Про компанию и Кипр'),
+    intro: T('Two internal materials. Both open only through VPN.', 'Два внутренних материала. Оба открываются только через VPN.'),
+    items: [
+      {
+        label: T('Benefits Directory', 'Benefits Directory'),
+        meta: T('VPN only', 'Только через VPN'),
+        text: T('Benefits for Spotware employees.', 'Бенефиты сотрудников Spotware.'),
+        href: 'https://studio.vibe.spotwa.re/product/pr-002-benefits-directory/'
+      },
+      {
+        label: T('Cyprus Guide', 'Cyprus Guide'),
+        meta: T('VPN only', 'Только через VPN'),
+        text: T('Life and adaptation in Cyprus for newcomers.', 'Жизнь и адаптация на Кипре для новичков.'),
+        href: 'https://studio.vibe.spotwa.re/general/cyprus-guide/'
+      }
+    ]
+  },
+  {
     id: 'ask',
     title: T('Where to ask', 'Где спросить'),
     items: [
       {
-        label: T('Designers chat', 'Чат дизайнеров'),
-        text: T('Telegram chat “Inside SW” for quick questions. Other work chats are added over time.', 'Telegram-чат «Inside SW» для быстрых вопросов. В остальные рабочие чаты добавляют постепенно.')
-      },
-      {
-        label: T('Team lead', 'Руководитель команды'),
-        text: T('A 1:1 once a week: scope, expectations and plans.', '1:1 раз в неделю: зона ответственности, ожидания, планы.')
-      },
-      {
-        label: T('Friday team meeting', 'Пятничная встреча'),
-        text: T('The whole team meets to brainstorm and discuss changes.', 'Общий сбор команды: штурмуем и обсуждаем изменения.')
+        label: T('Chats and meetings', 'Чаты и встречи'),
+        text: T('Where the team talks and meets each week.', 'Где команда общается и встречается каждую неделю.'),
+        to: 'rhythm'
       },
       {
         label: T('UX research', 'UX-исследования'),
@@ -1301,13 +1627,14 @@ const lostSections: LostSection[] = [
         text: T('Ask the designer who leads most of the team’s AI activities.', 'К дизайнеру, который ведёт большинство AI-активностей команды.')
       },
       {
-        label: T('Equipment and licences', 'Техника и лицензии'),
-        text: T('Create a task in YouTrack, project NOC.', 'Задача в YouTrack, проект NOC.'),
-        href: 'https://yt.ctrader.com/projects/NOC'
+        label: T('OKR and reports', 'OKR и отчёты'),
+        text: T('The team table.', 'Таблица команды.'),
+        href: 'https://docs.google.com/spreadsheets/d/1DGNITe_tW3OqsJY0zDqxb6FjosqfMZhM9-J9RyLAlHk/edit?gid=586685272#gid=586685272'
       },
       {
         label: T('HR portal', 'HR-портал'),
-        text: T('PeopleForce: profile, leave, documents, performance.', 'PeopleForce: профиль, отпуска, документы, performance.')
+        text: T('PeopleForce: profile, leave, documents, performance.', 'PeopleForce: профиль, отпуска, документы, performance.'),
+        href: 'https://spotware.peopleforce.io/'
       },
       {
         label: T('Retros and boards', 'Ретро и доски'),
@@ -1337,9 +1664,73 @@ const lostSections: LostSection[] = [
     id: 'refs',
     title: T('References', 'Референсы'),
     items: [
-      { label: T('iOS', 'iOS'), text: T('Apple Human Interface Guidelines.', 'Apple Human Interface Guidelines.'), href: 'https://developer.apple.com/design/human-interface-guidelines/' },
+      { label: T('iOS', 'iOS'), text: T('Apple Human Interface Guidelines.', 'Apple Human Interface Guidelines.'), href: 'https://developer.apple.com/design/human-interface-guidelines/designing-for-ios' },
+      { label: T('Apple resources', 'Apple ресурсы'), text: T('SF Pro and more.', 'SF Pro и другое.'), href: 'https://developer.apple.com/design/resources/' },
       { label: T('Android', 'Android'), text: T('Material Design 3.', 'Material Design 3.'), href: 'https://m3.material.io/' },
-      { label: T('Icons', 'Иконки'), text: T('Google Fonts Icons.', 'Google Fonts Icons.'), href: 'https://fonts.google.com/icons' }
+      { label: T('Icons', 'Иконки'), text: T('Google Fonts Icons.', 'Google Fonts Icons.'), href: 'https://fonts.google.com/icons' },
+      { label: T('Team moodboard', 'Мудборд команды'), text: T('Pinterest.', 'Pinterest.'), href: 'https://ru.pinterest.com/mamyrin/mood-board-sw/' }
+    ]
+  }
+];
+
+const rhythmText = {
+  title: { en: 'Team rhythm', ru: 'Ритм команды' },
+  subtitle: {
+    en: 'How the team spends the week: the meetings where we show work, and the chats where we talk.',
+    ru: 'Как команда проводит неделю: встречи, где мы показываем работу, и чаты, где всё обсуждаем.'
+  }
+};
+
+const rhythmSections: LostSection[] = [
+  {
+    id: 'meetings',
+    title: T('Two regular team gatherings and a 1:1.', 'Два регулярных сбора команды и 1:1.'),
+    items: [
+      {
+        emoji: '🤟',
+        label: T('Design Planning', 'Design Planning'),
+        meta: T('Monday, 12:00–12:30', 'Понедельник, 12:00–12:30'),
+        text: T('Planning the design team’s week: who takes what, what is a priority, where help is needed.', 'Планирование работы дизайн-команды на неделю: кто что берёт, что в приоритете, где нужна помощь.')
+      },
+      {
+        emoji: '🍳',
+        label: T('We review designs, brainstorm and plan', 'Смотрим макеты, штурмим и планируем'),
+        meta: T('Friday, 17:00–18:00', 'Пятница, 17:00–18:00'),
+        text: T('We review designs together, discuss ideas and brainstorm. People bring finished and rough work here. It is the main place where the whole team discusses decisions.', 'Совместный просмотр макетов, обсуждение идей, мозговой штурм. Сюда приносят и готовое, и сырое — это основное место, где решения обсуждаются всей командой.')
+      },
+      {
+        label: T('1:1 with the team lead', '1:1 с руководителем'),
+        meta: T('Once a week', 'Раз в неделю'),
+        text: T('Work and non-work questions, plans, what gets in the way and what is missing. For specific projects we meet separately when needed.', 'Рабочие и нерабочие вопросы, планы, что мешает и чего не хватает. По конкретным проектам встречаемся отдельно, когда это нужно.')
+      },
+      {
+        label: T('Product Design Peer Review', 'Product Design Peer Review'),
+        meta: T('Once a week, in the chat', 'Раз в неделю, в чате'),
+        text: T('Each designer has their own day to post. Share your work: screens, findings, forks. Other teams take solutions from here, and reports are built from these posts.', 'У каждого дизайнера свой день публикации. Выкладывай наработки — экраны, находки, развилки. Отсюда другие команды берут решения, и из этих же постов собираются отчёты.')
+      }
+    ]
+  },
+  {
+    id: 'chats',
+    title: T('Where we talk', 'Где мы общаемся'),
+    intro: T('Telegram. Other work chats are added over time.', 'Telegram. В остальные рабочие чаты добавляют постепенно.'),
+    items: [
+      {
+        label: T('Product Design Peer Review', 'Product Design Peer Review'),
+        text: T('Scheduled posts of designs. Solutions for reuse come from here.', 'Публикация макетов по расписанию. Отсюда берутся решения для переиспользования.')
+      },
+      {
+        label: T('Inside SW', 'Inside SW'),
+        text: T('An internal channel for designers only.', 'Внутренний канал только для дизайнеров.')
+      },
+      {
+        label: T('TopFX CA, Website & Mobile — Design', 'TopFX CA, Website & Mobile — Design'),
+        text: T('The whole TopFX design team.', 'Вся дизайн-команда TopFX.')
+      },
+      {
+        label: T('Design: cBridge', 'Design: cBridge'),
+        text: T('cBridge, antifraud and the internal CRM.', 'cBridge, antifraud и внутренняя CRM.')
+      }
     ]
   }
 ];
@@ -1349,25 +1740,37 @@ const lostHeading = { fontSize: '1.5rem', fontWeight: 600, lineHeight: 1.2, lett
 
 function LostRow({ item, language }: { item: LostItem; language: Language }) {
   const { navigate, linkTo } = useApp();
+  if ('heading' in item) {
+    return (
+      <p className="pt-3 first:pt-0" style={{ fontSize: '0.875rem', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#6e6e73' }}>
+        {item.heading[language]}
+      </p>
+    );
+  }
   const linkStyle = { color: ACCENT };
   let label: ReactNode = <span>{item.label[language]}</span>;
   if (item.to) {
     const to = item.to;
     label = (
       <a href={linkTo(to)} onClick={e => { e.preventDefault(); navigate(to); }} className="hover:underline" style={linkStyle}>
-        {item.label[language]} →
+        {item.label[language]}
       </a>
     );
   } else if (item.href) {
     label = (
       <a href={item.href} target="_blank" rel="noopener noreferrer" className="hover:underline" style={linkStyle}>
-        {item.label[language]} ↗
+        {item.label[language]}
       </a>
     );
   }
   return (
-    <div className="grid md:grid-cols-[13rem_1fr] gap-1 md:gap-6">
-      <div className="font-semibold" style={{ fontSize: '1rem' }}>{label}</div>
+    <div className="grid md:grid-cols-[14rem_1fr] gap-1 md:gap-6">
+      <div className="font-semibold" style={{ fontSize: '1rem' }}>
+        {label}
+        {item.meta && (
+          <div className="font-normal text-[#6e6e73]" style={{ fontSize: '0.875rem' }}>{item.meta[language]}</div>
+        )}
+      </div>
       <p className="text-[#6e6e73] leading-relaxed" style={{ fontSize: '1rem' }}>
         <Gloss>{item.text[language]}</Gloss>
       </p>
@@ -1410,7 +1813,7 @@ function LostView({ language }: { language: Language }) {
                 <p className="mt-2 text-[#6e6e73] leading-relaxed" style={{ fontSize: '1rem' }}>{sec.intro[language]}</p>
               )}
               <div className="mt-6 space-y-5">
-                {sec.items.map(it => <LostRow key={it.label.en} item={it} language={language} />)}
+                {sec.items.map((it, i) => <LostRow key={i} item={it} language={language} />)}
               </div>
             </motion.section>
           ))}
@@ -1435,6 +1838,67 @@ function LostView({ language }: { language: Language }) {
               ))}
             </div>
           </motion.section>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function RhythmView({ language }: { language: Language }) {
+  return (
+    <section className="px-6" style={{ paddingTop: 80, paddingBottom: 128 }}>
+      <div className="max-w-4xl mx-auto">
+        <h1
+          className="mb-4 text-center"
+          style={{
+            fontFamily: "'Cormorant Garamond', serif",
+            fontSize: 'clamp(2rem, 5vw, 3.5rem)',
+            fontWeight: 300, lineHeight: 1.1, letterSpacing: '-0.02em', paddingTop: '2rem'
+          }}
+        >
+          {rhythmText.title[language]}
+        </h1>
+        <p className="text-center text-[#6e6e73] mb-16 mx-auto max-w-xl" style={{ fontSize: '1.125rem', lineHeight: 1.6 }}>
+          {rhythmText.subtitle[language]}
+        </p>
+
+        <div className="space-y-20">
+          {rhythmSections.map(sec => (
+            <section key={sec.id} id={`rhythm-${sec.id}`}>
+              <h2 style={{ fontSize: 'clamp(1.75rem, 3.5vw, 2.5rem)', fontWeight: 600, lineHeight: 1.15, letterSpacing: '-0.02em' }}>
+                {sec.title[language]}
+              </h2>
+              {sec.intro && (
+                <p className="mt-3 text-[#6e6e73]" style={{ fontSize: '1.125rem', lineHeight: 1.6 }}>{sec.intro[language]}</p>
+              )}
+              <div className="mt-8 border-t border-[#d2d2d7]">
+                {sec.items.map((it, i) => {
+                  if ('heading' in it) return null;
+                  return (
+                    <motion.div
+                      key={i}
+                      initial={{ opacity: 0, y: 16 }}
+                      whileInView={{ opacity: 1, y: 0 }}
+                      viewport={{ once: true, margin: '-5%' }}
+                      transition={{ duration: 0.5 }}
+                      className="py-8 border-b border-[#d2d2d7]"
+                    >
+                      {it.meta && (
+                        <p className="text-[#6e6e73] mb-2" style={{ fontSize: '1.0625rem' }}>{it.meta[language]}</p>
+                      )}
+                      <h3 style={{ fontSize: 'clamp(1.5rem, 3vw, 2rem)', fontWeight: 600, lineHeight: 1.2, letterSpacing: '-0.02em' }}>
+                        {it.emoji && <span aria-hidden className="mr-2">{it.emoji}</span>}
+                        {it.label[language]}
+                      </h3>
+                      <p className="mt-3 text-[#515154]" style={{ fontSize: '1.125rem', lineHeight: 1.65 }}>
+                        <Gloss>{it.text[language]}</Gloss>
+                      </p>
+                    </motion.div>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
         </div>
       </div>
     </section>
@@ -1468,7 +1932,6 @@ function Workflow({
 }
 
 function TableRow({ stage, index, isInView }: { stage: Stage; index: number; isInView: boolean }) {
-  const [methodOpen, setMethodOpen] = useState(!!stage.isCore);
   return (
     <motion.tr
       initial={{ opacity: 0, x: -20 }}
@@ -1502,40 +1965,14 @@ function TableRow({ stage, index, isInView }: { stage: Stage; index: number; isI
           <a href={stage.resourceLink.url} target="_blank" rel="noopener noreferrer"
             className={`${pillLink} mt-3`}
             style={{ backgroundColor: `${ACCENT}0d`, color: ACCENT }}>
-            {stage.resourceLink.label} ↗
+            {stage.resourceLink.label}
           </a>
         )}
-        {stage.methodology && (
-          <div className="mt-4 pt-4 border-t border-[#d2d2d7]">
-            <button
-              onClick={() => setMethodOpen(v => !v)}
-              className={`${pillBase} hover:opacity-75`}
-              style={{ backgroundColor: `${ACCENT}15`, color: ACCENT, border: 'none', cursor: 'pointer', fontSize: '0.875rem', fontWeight: 500 }}
-            >
-              {stage.methodLabel}
-              <ChevronDown size={14} style={{ transform: methodOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.25s' }} />
-            </button>
-            {methodOpen && (
-              <div className="space-y-2 mt-4">
-                {stage.methodology.map((item, i) => (
-                  <div key={i} className="rounded-2xl px-5 py-4" style={{ backgroundColor: `${ACCENT}0d` }}>
-                    <div className="flex items-center gap-2.5 mb-1.5">
-                      <span className="text-[0.875rem] font-semibold tabular-nums" style={{ color: ACCENT }}>{i + 1}</span>
-                      {item.link ? (
-                        <a href={item.link} target="_blank" rel="noopener noreferrer"
-                          className="font-semibold hover:underline"
-                          style={{ fontSize: '1rem', color: ACCENT }}>
-                          {item.title} ↗
-                        </a>
-                      ) : (
-                        <p className="font-semibold text-[#1d1d1f]" style={{ fontSize: '1rem' }}>{item.title}</p>
-                      )}
-                    </div>
-                    <p className="text-[#6e6e73] leading-relaxed" style={{ fontSize: '0.875rem', paddingLeft: '1.375rem' }}><Gloss>{item.description}</Gloss></p>
-                  </div>
-                ))}
-              </div>
-            )}
+        {stage.hint && <StageHint hint={stage.hint} />}
+        {(stage.methodology || stage.rules) && (
+          <div className="mt-4 pt-4 border-t border-[#d2d2d7] space-y-3">
+            {stage.methodology && <MethodBlock label={stage.methodLabel ?? ''} steps={stage.methodology} defaultOpen={!!stage.isCore} />}
+            {stage.rules && <MethodBlock label={stage.rules.label} steps={stage.rules.steps} />}
           </div>
         )}
       </td>
@@ -1630,7 +2067,6 @@ function TableView({
 function StageCard({ stage, index }: { stage: Stage; index: number }) {
   const ref = useRef(null);
   const isInView = useInView(ref, { once: true, margin: "-20%" });
-  const [methodOpen, setMethodOpen] = useState(!!stage.isCore);
 
   return (
     <motion.div
@@ -1719,48 +2155,18 @@ function StageCard({ stage, index }: { stage: Stage; index: number }) {
                   className={`${pillLink} mt-3`}
                   style={{ backgroundColor: `${ACCENT}0d`, color: ACCENT }}
                 >
-                  {stage.resourceLink.label} ↗
+                  {stage.resourceLink.label}
                 </a>
               )}
+              {stage.hint && <StageHint hint={stage.hint} />}
             </div>
 
-            {stage.methodology && (
+            {(stage.methodology || stage.rules) && (
               <>
                 <div className="h-px bg-gradient-to-r from-transparent via-[#d2d2d7] to-transparent" />
-                <div>
-                  <button
-                    onClick={() => setMethodOpen(v => !v)}
-                    className={`${pillBase} hover:opacity-75`}
-                    style={{ backgroundColor: `${ACCENT}15`, color: ACCENT, border: 'none', cursor: 'pointer', fontSize: '0.875rem', fontWeight: 500 }}
-                  >
-                    {stage.methodLabel}
-                    <ChevronDown size={14} style={{ transform: methodOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.25s' }} />
-                  </button>
-                  {methodOpen && (
-                    <div className="space-y-2 mt-4">
-                      {stage.methodology.map((item, i) => (
-                        <div key={i} className="rounded-2xl px-5 py-4" style={{ backgroundColor: `${ACCENT}0d` }}>
-                          <div className="flex items-center gap-2.5 mb-1.5">
-                            <span className="text-[0.875rem] font-semibold tabular-nums" style={{ color: ACCENT }}>{i + 1}</span>
-                            {item.link ? (
-                              <a
-                                href={item.link}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="font-semibold hover:underline"
-                                style={{ fontSize: '1rem', color: ACCENT }}
-                              >
-                                {item.title} ↗
-                              </a>
-                            ) : (
-                              <p className="font-semibold text-[#1d1d1f]" style={{ fontSize: '1rem' }}>{item.title}</p>
-                            )}
-                          </div>
-                          <p className="text-[#6e6e73] leading-relaxed" style={{ fontSize: '0.875rem', paddingLeft: '1.375rem' }}><Gloss>{item.description}</Gloss></p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                <div className="space-y-3">
+                  {stage.methodology && <MethodBlock label={stage.methodLabel ?? ''} steps={stage.methodology} defaultOpen={!!stage.isCore} />}
+                  {stage.rules && <MethodBlock label={stage.rules.label} steps={stage.rules.steps} />}
                 </div>
               </>
             )}
@@ -1854,7 +2260,7 @@ function SpCalculator({ language, onBack }: { language: Language; onBack: () => 
             className="mb-4 text-[#6e6e73] hover:text-[#1d1d1f] transition-colors"
             style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: '0.875rem', minHeight: 44, display: 'inline-flex', alignItems: 'center' }}
           >
-            ← {t.back[language]}
+            {t.back[language]}
           </button>
           <h1 style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 'clamp(2rem, 5vw, 3.5rem)', fontWeight: 300, lineHeight: 1.1, letterSpacing: '-0.02em' }}>
             {t.title[language]}
