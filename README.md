@@ -43,6 +43,16 @@ The pages are marked `noindex, nofollow`. Search engines should skip them, but a
 
 ## Where things are
 
-- `src/app/App.tsx` holds all pages, data and copy: `stagesData` (stages), `toolsData` (tools), `lostSections` (the "I'm lost" page), `rhythmSections` (team rhythm) and `glossary` (terms).
+- `src/app/data/` holds all site copy, in EN and RU, one file per section. To change a text, edit it here:
+  - `workflow.ts`: the six stages (`stagesData`), the page lede and the workflow page labels
+  - `tools.ts`: the tool cards (`toolsData`) and the Tools page labels
+  - `rhythm.ts`: the Team rhythm page (`rhythmSections`)
+  - `lost.ts`: the "I'm lost" page (`lostSections`)
+  - `glossary.ts`: glossary terms (`glossary`) and the glossary panel labels
+  - `calculator.ts`: the SP calculator stages, presets and labels
+  - `ui.ts`: navigation and footer
+  - `i18n.ts`: the `T(en, ru)` helper for bilingual strings
+- `src/app/types.ts` describes the shape of that data.
+- `src/app/App.tsx` holds the pages and components that render the data.
+- `src/styles/theme.css` holds the base colours, corner radii and typography.
 - `public/sp-calculator-main/` is the old standalone SP calculator. It is still served at `/sp-calculator-main/`.
-- `src/app/components/ui/` and `default_shadcn_theme.css` are leftovers from the original Figma Make export. The site does not use them.
