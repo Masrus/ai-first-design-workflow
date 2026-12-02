@@ -3,49 +3,18 @@ import type { ReactNode } from 'react';
 import { AnimatePresence, MotionConfig, motion, useInView, useReducedMotion, useScroll, useTransform } from 'motion/react';
 import { CalendarDays, ChevronDown, Ellipsis, Globe, LifeBuoy, Search, X } from 'lucide-react';
 import logoUrl from '../assets/logo.svg';
-
-type Language = 'en' | 'ru';
-type Page = 'workflow' | 'tools' | 'rhythm' | 'lost';
-type ViewMode = 'cards' | 'table';
+import type { InternalLink, Language, LostItem, MethodologyStep, Page, Stage, Tool, ViewMode } from './types';
+import { glossary, glossaryText } from './data/glossary';
+import { footerText, navText } from './data/ui';
+import { stagesData, workflowLede, workflowText } from './data/workflow';
+import { toolsData, toolsText } from './data/tools';
+import { lostSections, lostText } from './data/lost';
+import { rhythmSections, rhythmText } from './data/rhythm';
+import { calculatorQuickPicks, calculatorStages, calculatorText } from './data/calculator';
 
 const ACCENT = '#007a3b';
 const pillBase = 'inline-flex items-center justify-center gap-2 px-4 min-h-[36px] pointer-coarse:min-h-[44px] rounded-full text-[0.875rem] font-medium transition-colors';
 const pillLink = `${pillBase} hover:underline`;
-
-interface MethodologyStep {
-  title: string;
-  description: string;
-  link?: string;
-}
-
-interface ResourceLink {
-  label: string;
-  url: string;
-}
-
-interface InternalLink {
-  label: string;
-  to: string;
-}
-
-interface Stage {
-  number: string;
-  title: string;
-  subtitle: string;
-  productExpectation: string;
-  designerExpectation: string;
-  result: string;
-  resultLabel: string;
-  productRole: string;
-  designerRole: string;
-  isCore?: boolean;
-  coreLabel?: string;
-  methodLabel?: string;
-  methodology?: MethodologyStep[];
-  resourceLink?: ResourceLink;
-  hint?: InternalLink;
-  rules?: { label: string; steps: MethodologyStep[] };
-}
 
 type Route =
   | { page: 'workflow'; view: ViewMode; stage: string | null }
@@ -87,133 +56,6 @@ const AppContext = createContext<AppCtx>({
   openGlossary: () => {}
 });
 const useApp = () => useContext(AppContext);
-
-interface GlossaryTerm {
-  id: string;
-  term: Record<Language, string>;
-  match: string[];
-  def: Record<Language, string>;
-}
-
-const glossary: GlossaryTerm[] = [
-  {
-    id: 'sp',
-    term: { en: 'SP (story points)', ru: 'SP (story points)' },
-    match: ['SP'],
-    def: {
-      en: 'Our unit for estimating a design task. 1 SP is about 4–5 hours, and one person has 16 SP per week. SP predict volume; do not convert them to hours.',
-      ru: 'Наша единица оценки дизайн-задачи. 1 SP — примерно 4–5 часов, на человека приходится 16 SP в неделю. SP предсказывают объём, в часы их напрямую не переводят.'
-    }
-  },
-  {
-    id: 'core-stage',
-    term: { en: 'Core stage', ru: 'Основной этап' },
-    match: ['Core Stage', 'Основной этап'],
-    def: {
-      en: 'Stage 03, Concepts & Drafts. It sets our process apart from a usual one: the direction is chosen and agreed with the team before any final design.',
-      ru: 'Этап 03, «Концепты и драфты». Он отличает наш процесс от обычного: направление выбирается и согласуется с командой до финального дизайна.'
-    }
-  },
-  {
-    id: 'progressive-jpg',
-    term: { en: 'Progressive JPG', ru: 'Progressive JPG' },
-    match: ['Progressive JPG'],
-    def: {
-      en: 'Our method for stage 03. The design gets sharper in passes (block diagram, page wireframes, AI draft), like a progressive JPG loading from blurry to sharp.',
-      ru: 'Наш метод для этапа 03. Дизайн проясняется проходами (блок-схема, схемы страниц, AI-драфт), как progressive JPG загружается от размытого к чёткому.'
-    }
-  },
-  {
-    id: 'soft-glass',
-    term: { en: 'Soft Glass', ru: 'Soft Glass' },
-    match: ['Soft Glass'],
-    def: {
-      en: 'Our 3D illustration style: one isolated object made of frosted translucent glass or glossy jelly acrylic, with glowing edges and soft studio light. The main colour is brand green #009345.',
-      ru: 'Наш стиль 3D-иллюстраций: один изолированный объект из матового прозрачного стекла или глянцевого акрила, со светящимися краями и мягким студийным светом. Основной цвет — брендовый зелёный #009345.'
-    }
-  },
-  {
-    id: 'maestro',
-    term: { en: 'Maestro', ru: 'Maestro' },
-    match: [],
-    def: {
-      en: 'Our AI product assistant on top of Claude Code. It takes a feature from research to a spec, wireframes and published tasks.',
-      ru: 'Наш AI-ассистент для продукта поверх Claude Code. Ведёт фичу от ресерча до спеки, вайрфреймов и опубликованных задач.'
-    }
-  },
-  {
-    id: 'lane',
-    term: { en: 'Studio lane', ru: 'Лейн (lane)' },
-    match: [],
-    def: {
-      en: 'One track of Maestro Studio for one kind of UI: mobile, desktop, cadmin, store, general or product. Each lane has its own command, for example /studio-mobile.',
-      ru: 'Отдельная дорожка Maestro Studio под один тип интерфейса: mobile, desktop, cadmin, store, general или product. У каждой своя команда, например /studio-mobile.'
-    }
-  },
-  {
-    id: 'ds-summer-2025',
-    term: { en: 'DS cTrader Summer 2025', ru: 'DS cTrader Summer 2025' },
-    match: [],
-    def: {
-      en: 'The design system that ships in cTrader. The source of truth for product tasks.',
-      ru: 'Дизайн-система, которая реально используется в cTrader. Источник правды для продуктовых задач.'
-    }
-  },
-  {
-    id: 'atlas',
-    term: { en: 'Atlas', ru: 'Atlas' },
-    match: [],
-    def: {
-      en: 'Our new design system, built for AI. It should match DS cTrader Summer 2025 but has drifted in places. If they differ, trust Summer 2025 and tell the team.',
-      ru: 'Наша новая дизайн-система, заточенная под AI. Должна повторять Summer 2025, но местами уже разъехалась. Видишь расхождение — считай правильным Summer 2025 и скажи команде.'
-    }
-  },
-  {
-    id: 'jtbd',
-    term: { en: 'JTBD', ru: 'JTBD' },
-    match: ['JTBD'],
-    def: {
-      en: 'Jobs To Be Done. Our Figma files are organised by JTBD scenarios, for example Discovery or Trading from Watchlist.',
-      ru: 'Jobs To Be Done. Файлы в Figma организованы по JTBD-сценариям, например Discovery или Trading from Watchlist.'
-    }
-  },
-  {
-    id: 'cadmin',
-    term: { en: 'cAdmin', ru: 'cAdmin' },
-    match: ['cAdmin'],
-    def: {
-      en: 'cTrader Admin: the back-office for brokers.',
-      ru: 'cTrader Admin: брокерский бэк-офис.'
-    }
-  },
-  {
-    id: 'white-label',
-    term: { en: 'White-label', ru: 'White-label' },
-    match: ['white-label'],
-    def: {
-      en: 'cTrader under a broker’s own brand: its logo, colours and icons on every platform.',
-      ru: 'cTrader под собственным брендом брокера: его логотип, цвета и иконки на каждой платформе.'
-    }
-  },
-  {
-    id: 'topfx',
-    term: { en: 'TopFX', ru: 'TopFX' },
-    match: ['TopFX'],
-    def: {
-      en: 'Our own broker. Not a separate platform: it is the broker version of cTrader, where only TopFX accounts work, while the regular app supports many brokers.',
-      ru: 'Наш собственный брокер. Не отдельная платформа, а брокерская версия cTrader: в ней работают только аккаунты TopFX, тогда как обычное приложение поддерживает разных брокеров.'
-    }
-  },
-  {
-    id: 'peer-review',
-    term: { en: 'Product Design Peer Review', ru: 'Product Design Peer Review' },
-    match: ['Peer Review'],
-    def: {
-      en: 'A weekly post in the chat. Each designer has their own day to share screens, findings and forks. Other teams take solutions from here, and reports are built from these posts.',
-      ru: 'Еженедельная публикация в чате. У каждого дизайнера свой день: экраны, находки, развилки. Отсюда другие команды берут решения, и из этих постов собираются отчёты.'
-    }
-  }
-];
 
 const glossaryMatchToId = new Map<string, string>();
 glossary.forEach(g => g.match.forEach(m => glossaryMatchToId.set(m.toLowerCase(), g.id)));
@@ -270,13 +112,6 @@ function Gloss({ children }: { children: string }) {
   parts.push(children.slice(last));
   return <>{parts}</>;
 }
-
-const glossaryText = {
-  title: { en: 'Glossary', ru: 'Глоссарий' },
-  search: { en: 'Search a term', ru: 'Найти термин' },
-  empty: { en: 'Nothing found', ru: 'Ничего не найдено' },
-  close: { en: 'Close', ru: 'Закрыть' }
-};
 
 function GlossaryPanel({ open, focusId, onClose }: { open: boolean; focusId: string | null; onClose: () => void }) {
   const { language } = useApp();
@@ -457,20 +292,6 @@ export default function App() {
   );
 }
 
-const lostText = {
-  nav: { en: "I'm lost", ru: 'Я потерялся' },
-  title: { en: "I'm lost", ru: 'Я потерялся' },
-  subtitle: {
-    en: 'Where things live in the design team, and where to go when you are stuck.',
-    ru: 'Где что лежит в дизайн-команде и куда идти, если запутался.'
-  },
-  termsTitle: { en: 'Terms', ru: 'Термины' },
-  termsIntro: {
-    en: 'Short definitions of the words we use. Underlined words on other pages show the same definitions.',
-    ru: 'Короткие определения наших слов. Подчёркнутые слова на других страницах показывают те же определения.'
-  }
-};
-
 function NavLink({
   to, active, children, className = 'inline-flex'
 }: {
@@ -494,13 +315,6 @@ function NavLink({
     </a>
   );
 }
-
-const navText = {
-  workflow: { en: 'AI Workflow', ru: 'AI-воркфлоу' },
-  tools: { en: 'Tools', ru: 'Инструменты' },
-  rhythm: { en: 'Team rhythm', ru: 'Ритм команды' },
-  more: { en: 'More', ru: 'Ещё' }
-};
 
 function TopBar({
   language, setLanguage, page
@@ -679,8 +493,8 @@ function ViewToggle({
   setViewMode: (m: ViewMode) => void;
 }) {
   const options: { key: ViewMode; label: Record<Language, string> }[] = [
-    { key: 'cards', label: { en: 'Cards', ru: 'Карточки' } },
-    { key: 'table', label: { en: 'Table', ru: 'Таблица' } },
+    { key: 'cards', label: workflowText.viewMode.cards },
+    { key: 'table', label: workflowText.viewMode.table },
   ];
   return (
     <div className="inline-flex bg-white rounded-full p-1 shadow-sm">
@@ -699,32 +513,6 @@ function ViewToggle({
     </div>
   );
 }
-
-const translations = {
-  hero: {
-    title: {
-      en: <>AI-First<br />Design Workflow.</>,
-      ru: <>AI-First<br />Design Workflow.</>
-    }
-  },
-  workflow: {
-    viewMode: {
-      cards: { en: 'Cards', ru: 'Карточки' },
-      table: { en: 'Table', ru: 'Таблица' }
-    }
-  },
-  footer: {
-    copyright: {
-      en: '2026',
-      ru: '2026'
-    }
-  }
-};
-
-const workflowLede: Record<Language, string> = {
-  en: 'How a feature moves from brief to design review: what product and design expect from each other at every stage, and where AI helps.',
-  ru: 'Как фича проходит путь от брифа до дизайн-ревью: что продакт и дизайн ждут друг от друга на каждом этапе и где помогает AI.'
-};
 
 function Hero({
   language, viewMode, setViewMode
@@ -759,7 +547,7 @@ function Hero({
             letterSpacing: '-0.02em'
           }}
         >
-          {translations.hero.title[language]}
+          {workflowText.heroTitle[language][0]}<br />{workflowText.heroTitle[language][1]}
         </h1>
         <p className="text-[#6e6e73] mx-auto max-w-xl" style={{ fontSize: '1.125rem', lineHeight: 1.6 }}>
           {workflowLede[language]}
@@ -786,498 +574,6 @@ function Hero({
     </motion.section>
   );
 }
-
-const stagesData: Record<Language, Stage[]> = {
-  en: [
-    {
-      number: '01',
-      title: 'Brief',
-      subtitle: 'Task Definition',
-      productExpectation: 'Problem, goals, and constraints aligned.',
-      designerExpectation: 'Scope and constraints understood.',
-      result: 'Aligned brief. Shared understanding of the problem and scope.',
-      resultLabel: 'Result',
-      productRole: 'Product Analyst',
-      designerRole: 'Designer'
-    },
-    {
-      number: '02',
-      title: 'Research',
-      subtitle: 'Information Search',
-      productExpectation: 'Problem explored. Key options outlined.',
-      designerExpectation: 'Options explored. Feasible directions identified.',
-      result: 'Research summary. Feasible directions identified and documented.',
-      resultLabel: 'Result',
-      methodLabel: 'AI-assisted steps',
-      productRole: 'Product Analyst',
-      designerRole: 'Designer',
-      methodology: [
-        {
-          title: 'AI Maestro',
-          description: 'Run the task statement through AI Maestro to surface key questions and gaps.',
-          link: 'https://ctrader-maestro.pages.dev/'
-        },
-        {
-          title: 'Sync with analyst or PM',
-          description: 'Discuss results and task understanding with an analyst or product manager.'
-        }
-      ]
-    },
-    {
-      number: '03',
-      title: 'Concepts & Drafts',
-      subtitle: 'Core Work',
-      productExpectation: 'Options reviewed. Direction selected.',
-      designerExpectation: 'Options tested. One direction chosen.',
-      result: 'Approved direction. Draft reviewed and agreed with the team.',
-      resultLabel: 'Result',
-      productRole: 'Product Analyst',
-      designerRole: 'Designer',
-      isCore: true,
-      coreLabel: 'Core Stage',
-      methodLabel: 'Method: Progressive JPG',
-      hint: { label: 'You can bring the draft to the Friday meeting', to: 'rhythm' },
-      methodology: [
-        {
-          title: 'Block diagrams',
-          description: 'Flow & transition maps — understand scope and all interconnections before any visual work.'
-        },
-        {
-          title: 'Page wireframes',
-          description: 'Low-fi page layouts where transitions are obvious — Balsamiq level of fidelity.'
-        },
-        {
-          title: 'AI-draft',
-          description: 'Feed the design system + step 2 output to AI. Review the AI result with the team.',
-          link: 'https://ctrader-maestro.pages.dev/'
-        }
-      ]
-    },
-    {
-      number: '04',
-      title: 'Design',
-      subtitle: 'Main Scenario Mockups',
-      productExpectation: 'Flows and requirements clarified.',
-      designerExpectation: 'Flows and screens refined. Ready for handoff.',
-      result: 'Final mockups for the main user flow. Ready for handoff.',
-      resultLabel: 'Result',
-      productRole: 'Product Analyst',
-      designerRole: 'Designer',
-      resourceLink: { label: 'Illustration guide — setup & prompts', url: 'https://yt.ctrader.com/articles/DSGN-A-4' },
-      methodLabel: 'AI-assisted steps',
-      methodology: [
-        {
-          title: 'Illustrations',
-          description: 'When a screen needs a visual, ask SW Art Director for an on-brand Soft Glass 3D illustration. Pick one option from the light-theme grid, then request the dark variant.',
-          link: 'https://chatgpt.com/agents/a/agt_69faf78b0b4481919b91fc494cc7032d'
-        },
-        {
-          title: 'Motion design',
-          description: 'After the main flow is done: define transitions and animations for the key screens. Export specs for the developer.',
-          link: 'https://motion-atlas-web.vercel.app/'
-        }
-      ],
-      rules: {
-        label: 'Design system rules',
-        steps: [
-          { title: 'Deprecated components', description: 'Components marked 🚫 are deprecated. Each one has a replacement in the same library.' },
-          { title: 'accent/* is for meaning only', description: 'Use it for P&L, errors and buy/sell. Do not use it as a normal selected state.' },
-          { title: 'Background layers go in order', description: 'background/secondary → background/primary → buttonBackground/*.' }
-        ]
-      }
-    },
-    {
-      number: '05',
-      title: 'Handoff to Dev',
-      subtitle: '',
-      productExpectation: 'Specs approved. Ready for build.',
-      designerExpectation: 'Specs and assets ready. Support during build.',
-      result: 'All scenarios and corner cases covered. Specs and assets handed off. Support started.',
-      resultLabel: 'Result',
-      productRole: 'Product Analyst',
-      designerRole: 'Designer'
-    },
-    {
-      number: '06',
-      title: 'Design Review',
-      subtitle: 'Quality Control',
-      productExpectation: 'Implementation reviewed against specs.',
-      designerExpectation: 'Build reviewed. Discrepancies logged and resolved.',
-      result: 'Build approved. Quality confirmed. Task closed.',
-      resultLabel: 'Result',
-      productRole: 'Product Analyst',
-      designerRole: 'Designer',
-      methodLabel: 'How to conduct a design review',
-      methodology: [
-        {
-          title: 'Open mockup and implementation',
-          description: 'Compare the Figma design with the interface in the test environment.'
-        },
-        {
-          title: 'Check visual alignment',
-          description: 'Spacing, sizes, typography, colours, icons, component states, and responsiveness.'
-        },
-        {
-          title: 'Check behaviour',
-          description: 'Interactions, transitions, loading states, errors, and edge cases.'
-        },
-        {
-          title: 'Log discrepancies',
-          description: 'Attach screenshots, describe the issue and the expected result.'
-        },
-        {
-          title: 'Create fix tasks',
-          description: 'Hand off the found issues to the developer.'
-        },
-        {
-          title: 'Verify fixes',
-          description: 'Re-check the implementation against the mockup.'
-        },
-        {
-          title: 'Confirm the result',
-          description: 'Close comments after review or document remaining issues.'
-        }
-      ]
-    }
-  ],
-  ru: [
-    {
-      number: '01',
-      title: 'Бриф',
-      subtitle: 'Постановка задачи',
-      productExpectation: 'Согласованы проблема, цели и ограничения.',
-      designerExpectation: 'Понятны рамки и ограничения.',
-      result: 'Согласованный бриф. Общее понимание задачи и скоупа.',
-      resultLabel: 'Результат',
-      productRole: 'Продакт-аналитик',
-      designerRole: 'Дизайнер'
-    },
-    {
-      number: '02',
-      title: 'Ресерч',
-      subtitle: 'Поиск информации, исследование',
-      productExpectation: 'Проблема изучена. Намечены варианты.',
-      designerExpectation: 'Варианты изучены. Понятны реализуемые направления.',
-      result: 'Саммари ресёрча. Зафиксированы реализуемые направления.',
-      resultLabel: 'Результат',
-      methodLabel: 'AI-шаги',
-      productRole: 'Продакт-аналитик',
-      designerRole: 'Дизайнер',
-      methodology: [
-        {
-          title: 'AI Maestro',
-          description: 'Прогнать постановку через AI Maestro — выявить ключевые вопросы и пробелы.',
-          link: 'https://ctrader-maestro.pages.dev/'
-        },
-        {
-          title: 'Синк с аналитиком или продактом',
-          description: 'Обсудить с аналитиком или продактом результаты и понимание задачи.'
-        }
-      ]
-    },
-    {
-      number: '03',
-      title: 'Концепты и драфты',
-      subtitle: 'Основная работа',
-      productExpectation: 'Варианты рассмотрены. Выбрано направление.',
-      designerExpectation: 'Варианты проверены. Выбрано решение.',
-      result: 'Согласованное направление. Драфт обсуждён и принят командой.',
-      resultLabel: 'Результат',
-      productRole: 'Продакт-аналитик',
-      designerRole: 'Дизайнер',
-      isCore: true,
-      coreLabel: 'Основной этап',
-      methodLabel: 'Метод Progressive JPG:',
-      hint: { label: 'Драфт можно обсудить на пятничной встрече', to: 'rhythm' },
-      methodology: [
-        {
-          title: 'Блок-схемы',
-          description: 'Схема переходов — понять объём работы и взаимосвязи до любой визуализации.'
-        },
-        {
-          title: 'Схемы страниц',
-          description: 'Лоу-фай макеты с очевидными переходами — уровень Balsamiq.'
-        },
-        {
-          title: 'AI-драфт',
-          description: 'Скармливаем дизайн-систему + результат шага 2. Обсуждаем AI-результат с командой.',
-          link: 'https://ctrader-maestro.pages.dev/'
-        }
-      ]
-    },
-    {
-      number: '04',
-      title: 'Дизайн',
-      subtitle: 'Макеты основного сценария',
-      productExpectation: 'Уточнены флоу и требования.',
-      designerExpectation: 'Флоу и экраны доработаны. Готово к передаче.',
-      result: 'Финальные макеты основного пользовательского флоу. Готово к передаче.',
-      resultLabel: 'Результат',
-      productRole: 'Продакт-аналитик',
-      designerRole: 'Дизайнер',
-      resourceLink: { label: 'Гайд по иллюстрациям — настройка и промпты', url: 'https://yt.ctrader.com/articles/DSGN-A-4' },
-      methodLabel: 'AI-шаги',
-      methodology: [
-        {
-          title: 'Иллюстрации',
-          description: 'Если экрану нужен визуал, попросить SW Art Director сгенерировать 3D-иллюстрацию в стиле Soft Glass. Выбрать вариант из сетки в светлой теме, затем запросить тёмный.',
-          link: 'https://chatgpt.com/agents/a/agt_69faf78b0b4481919b91fc494cc7032d'
-        },
-        {
-          title: 'Motion design',
-          description: 'После основного флоу: определить переходы и анимации для ключевых экранов. Подготовить спеки для разработчика.',
-          link: 'https://motion-atlas-web.vercel.app/'
-        }
-      ],
-      rules: {
-        label: 'Правила дизайн-системы',
-        steps: [
-          { title: 'Устаревшие компоненты', description: 'Компоненты с 🚫 устарели. У каждого есть замена в той же библиотеке.' },
-          { title: 'accent/* — только для смысла', description: 'P&L, ошибки, buy/sell. Не использовать как обычное selected-состояние.' },
-          { title: 'Слои фона идут по порядку', description: 'background/secondary → background/primary → buttonBackground/*.' }
-        ]
-      }
-    },
-    {
-      number: '05',
-      title: 'Передача в разработку',
-      subtitle: '',
-      productExpectation: 'Спеки согласованы. Готово к разработке.',
-      designerExpectation: 'Спеки и ассеты готовы. Поддержка разработки.',
-      result: 'Проработаны все сценарии и корнер-кейс. Спеки и ассеты переданы в разработку. Начата поддержка.',
-      resultLabel: 'Результат',
-      productRole: 'Продакт-аналитик',
-      designerRole: 'Дизайнер'
-    },
-    {
-      number: '06',
-      title: 'Дизайн-ревью',
-      subtitle: 'Контроль качества',
-      productExpectation: 'Реализация проверена по спекам.',
-      designerExpectation: 'Разработка проверена. Расхождения зафиксированы и устранены.',
-      result: 'Разработка принята. Качество подтверждено. Задача закрыта.',
-      resultLabel: 'Результат',
-      productRole: 'Продакт-аналитик',
-      designerRole: 'Дизайнер',
-      methodLabel: 'Как проводить дизайн-ревью',
-      methodology: [
-        {
-          title: 'Открыть макет и реализацию',
-          description: 'Сравнить дизайн в Figma с интерфейсом в тестовой среде.'
-        },
-        {
-          title: 'Проверить визуальное соответствие',
-          description: 'Отступы, размеры, типографика, цвета, иконки, состояния компонентов и адаптивность.'
-        },
-        {
-          title: 'Проверить поведение',
-          description: 'Взаимодействия, переходы, состояния загрузки, ошибки и граничные сценарии.'
-        },
-        {
-          title: 'Зафиксировать расхождения',
-          description: 'Приложить скриншоты, описать проблему и ожидаемый результат.'
-        },
-        {
-          title: 'Создать задачи на исправление',
-          description: 'Передать разработчику найденные проблемы.'
-        },
-        {
-          title: 'Проверить исправления',
-          description: 'Повторно сверить реализацию с макетом.'
-        },
-        {
-          title: 'Подтвердить результат',
-          description: 'Закрыть замечания после проверки или зафиксировать оставшиеся проблемы.'
-        }
-      ]
-    }
-  ]
-};
-
-interface Tool {
-  id: string;
-  name: string | Record<Language, string>;
-  status: 'live' | 'wip';
-  description: Record<Language, string>;
-  stages?: string[];
-  commands?: string[];
-  links?: { label: Record<Language, string>; url: string }[];
-  internal?: 'calculator';
-  setup?: { label: Record<Language, string>; steps: { title: Record<Language, string>; description: Record<Language, string>; link?: string }[] };
-}
-
-const toolsText = {
-  title: { en: 'AI Tools', ru: 'AI-инструменты' },
-  subtitle: {
-    en: 'What we built and set up with AI — with links, so nobody has to search again.',
-    ru: 'Что мы сделали и настроили через AI — со ссылками, чтобы не искать заново.'
-  },
-  live: { en: 'Live', ru: 'Работает' },
-  wip: { en: 'In progress', ru: 'В работе' },
-  stage: { en: 'Stage', ru: 'Этап' },
-  openCalculator: { en: 'Open calculator', ru: 'Открыть калькулятор' }
-};
-
-const toolsData: Tool[] = [
-  {
-    id: 'maestro',
-    name: 'Maestro',
-    status: 'live',
-    stages: ['02', '03'],
-    description: {
-      en: 'AI product assistant on top of Claude Code, connected to YouTrack, GitLab, Amplitude and Figma. Takes a feature from research to a spec, wireframes and published tasks. Also builds landing pages, slides and decks.',
-      ru: 'AI-ассистент поверх Claude Code с интеграциями YouTrack, GitLab, Amplitude и Figma. Ведёт фичу от ресерча до спеки, вайрфреймов и опубликованных задач. Также собирает лендинги, слайды и презентации.'
-    },
-    commands: ['/cortana', '/research', '/wireframe-*', '/studio-general', '/publish'],
-    setup: {
-      label: { en: 'How to set up', ru: 'Как подключить' },
-      steps: [
-        {
-          title: { en: 'Install Maestro', ru: 'Поставить Maestro' },
-          description: {
-            en: 'Instructions for macOS and Windows are on ctrader-maestro.pages.dev. The installer sets up the dependencies and asks for your tokens.',
-            ru: 'Инструкция для macOS и Windows на ctrader-maestro.pages.dev. Установщик поднимет зависимости и спросит токены.'
-          },
-          link: 'https://ctrader-maestro.pages.dev/'
-        },
-        {
-          title: { en: 'YouTrack token', ru: 'Токен YouTrack' },
-          description: {
-            en: 'Create a permanent token: Profile → Account Security → Permanent Tokens.',
-            ru: 'Создать permanent token: Profile → Account Security → Permanent Tokens.'
-          }
-        },
-        {
-          title: { en: 'GitLab token (optional)', ru: 'Токен GitLab (по желанию)' },
-          description: {
-            en: 'Without it Maestro works, with less context about the code. Name it ctrader-maestro-mcp, scopes read_api and read_repository, one year.',
-            ru: 'Без него Maestro работает, просто с меньшим контекстом по коду. Имя ctrader-maestro-mcp, scopes read_api и read_repository, срок год.'
-          }
-        },
-        {
-          title: { en: 'First run', ru: 'Первый запуск' },
-          description: {
-            en: 'Run /cortana on a small practice feature to see the whole cycle from spec to wireframe.',
-            ru: 'Прогнать /cortana на маленькой учебной фиче: увидишь весь цикл от спеки до вайрфрейма.'
-          }
-        },
-        {
-          title: { en: 'Your first wireframe', ru: 'Первый вайрфрейм' },
-          description: {
-            en: 'Build a wireframe with the command of your lane (for example /studio-mobile) and deploy it with /studio-deploy.',
-            ru: 'Сделать вайрфрейм командой своего лейна (например, /studio-mobile) и задеплоить через /studio-deploy.'
-          }
-        },
-        {
-          title: { en: 'Reference tickets', ru: 'Эталонные тикеты' },
-          description: {
-            en: 'Read a few examples in knowledge-base/examples/yt-tickets/ to see how we write tasks.',
-            ru: 'Прочитать пару примеров в knowledge-base/examples/yt-tickets/: так у нас принято ставить задачи.'
-          }
-        }
-      ]
-    },
-    links: [{ label: { en: 'Open Maestro', ru: 'Открыть Maestro' }, url: 'https://ctrader-maestro.pages.dev/' }]
-  },
-  {
-    id: 'art-director',
-    name: 'SW Art Director',
-    status: 'live',
-    stages: ['04'],
-    description: {
-      en: 'ChatGPT agent that generates on-brand 3D illustrations in the Soft Glass style: product visuals, empty states, onboarding, marketing. It always shows a grid of light options first and makes the dark variant after you approve one.',
-      ru: 'ChatGPT-агент, который генерирует 3D-иллюстрации в фирменном стиле Soft Glass: продуктовые визуалы, empty states, онбординг, маркетинг. Сначала всегда сетка вариантов в светлой теме, тёмный вариант — после выбора одного.'
-    },
-    links: [
-      { label: { en: 'Workspace agent (corporate)', ru: 'Workspace-агент (корпоративный)' }, url: 'https://chatgpt.com/agents/a/agt_69faf78b0b4481919b91fc494cc7032d' },
-      { label: { en: 'GPT (personal account)', ru: 'GPT (личный аккаунт)' }, url: 'https://chatgpt.com/g/g-69f2fef054088191be660b04f8998dbb-sw-art-director' },
-      { label: { en: 'Guide', ru: 'Гайд' }, url: 'https://yt.ctrader.com/articles/DSGN-A-4' }
-    ]
-  },
-  {
-    id: 'motion-atlas',
-    name: 'Motion Atlas',
-    status: 'live',
-    stages: ['04'],
-    description: {
-      en: 'Our tool to configure animations, preview them and hand them off to development.',
-      ru: 'Наш инструмент: настроить анимации, посмотреть на них и передать в разработку.'
-    },
-    links: [{ label: { en: 'Open Motion Atlas', ru: 'Открыть Motion Atlas' }, url: 'https://motion-atlas-web.vercel.app/' }]
-  },
-  {
-    id: 'sp-calculator',
-    name: 'SP Calculator',
-    status: 'live',
-    description: {
-      en: 'Estimate a design task in story points (SP) by choosing which workflow stages it needs. 1 SP is about 4–5 hours; one person has 16 SP per week.',
-      ru: 'Оценка дизайн-задачи в story points (SP) по нужным этапам воркфлоу. 1 SP — примерно 4–5 часов, на человека приходится 16 SP в неделю.'
-    },
-    internal: 'calculator'
-  },
-  {
-    id: 'assets-generator',
-    name: 'Broker Assets Generator',
-    status: 'live',
-    description: {
-      en: 'One broker logo plus brand colours gives the full tree of 245 white-label assets for every cTrader platform. From hours of manual work to about 4 minutes.',
-      ru: 'Логотип брокера и брендовые цвета превращаются в 245 white-label ассетов для всех платформ cTrader. Вместо часов ручной работы — около 4 минут.'
-    },
-    links: [{ label: { en: 'Open generator', ru: 'Открыть генератор' }, url: 'https://assets-generator.vibe.spotwa.re/' }]
-  },
-  {
-    id: 'presentation-generator',
-    name: { en: 'Presentation Generator', ru: 'Генератор презентаций' },
-    color: '#0071e3',
-    status: 'live',
-    description: {
-      en: 'Upload a broker logo and name, see how the brand looks across all cTrader apps and platforms, and download a ready presentation. Send the link straight to brokers so they can try branding themselves.',
-      ru: 'Загрузите логотип и название брокера, посмотрите, как бренд выглядит во всех приложениях и на всех платформах cTrader, и скачайте готовую презентацию. Ссылку можно отправлять брокерам напрямую: они сами пробуют варианты брендинга и сразу видят результат.'
-    },
-    links: [{ label: { en: 'Open generator', ru: 'Открыть генератор' }, url: 'https://masrus.github.io/ai-in-design-team/branding-sop/#presentation' }]
-  },
-  {
-    id: 'feedback-analyzer',
-    name: { en: 'Feedback Analyzer', ru: 'Фидбек Аналайзер' },
-    color: '#0071e3',
-    status: 'live',
-    description: {
-      en: 'Analyses app reviews in the store. Password protected; designers have the password.',
-      ru: 'Анализирует отзывы в сторе. Доступ по паролю, пароль у дизайнеров.'
-    },
-    links: [{ label: { en: 'Open Feedback Analyzer', ru: 'Открыть Фидбек Аналайзер' }, url: 'https://feedback-analyzer.swdesign.workers.dev/' }]
-  },
-  {
-    id: 'studio-product',
-    name: 'studio-product',
-    status: 'live',
-    description: {
-      en: 'Converts competitor UI into the Spotware Design System and generates a working frontend.',
-      ru: 'Конвертирует UI конкурентов в Spotware Design System и генерирует рабочий фронтенд.'
-    },
-    commands: ['/studio-product']
-  },
-  {
-    id: 'studio-cadmin',
-    name: 'studio-cadmin',
-    status: 'wip',
-    description: {
-      en: 'Generates interfaces for products where a UX/UI mistake is cheap. Works reliably only for cTrader so far.',
-      ru: 'Генерирует интерфейсы для продуктов с низкой ценой UX/UI-ошибки. Пока стабильно работает только для cTrader.'
-    },
-    commands: ['/studio-cadmin']
-  },
-  {
-    id: 'design-system',
-    name: 'AI-ready Design System',
-    status: 'wip',
-    description: {
-      en: 'Our Design System prepared for AI tools such as Figma Make, so generated screens use real components.',
-      ru: 'Наша Design System, подготовленная для AI-инструментов вроде Figma Make, чтобы сгенерированные экраны использовали настоящие компоненты.'
-    },
-    links: [{ label: { en: 'Open', ru: 'Открыть' }, url: 'https://ctdsgn.pages.dev/#/figma-make' }]
-  }
-];
 
 function ToolCard({
   tool, index, language, onStage, onOpenCalculator
@@ -1406,334 +702,6 @@ function ToolsView({
     </section>
   );
 }
-
-interface LostRowItem {
-  label: Record<Language, string>;
-  text: Record<Language, string>;
-  meta?: Record<Language, string>;
-  emoji?: string;
-  to?: string;
-  href?: string;
-}
-
-interface LostHeading {
-  heading: Record<Language, string>;
-}
-
-type LostItem = LostRowItem | LostHeading;
-
-interface LostSection {
-  id: string;
-  title: Record<Language, string>;
-  intro?: Record<Language, string>;
-  items: LostItem[];
-}
-
-const T = (en: string, ru: string): Record<Language, string> => ({ en, ru });
-
-const FIGMA = 'https://www.figma.com/files/1319594932253726065';
-const YT = 'https://yt.ctrader.com/projects';
-
-const lostSections: LostSection[] = [
-  {
-    id: 'start',
-    title: T('Start here', 'С чего начать'),
-    items: [
-      {
-        label: T('How we run a task', 'Как мы ведём задачу'),
-        text: T('Six stages from brief to design review, and what product and design expect at each one.', 'Шесть этапов от брифа до дизайн-ревью и что на каждом ждут продакт и дизайн.'),
-        to: 'workflow'
-      },
-      {
-        label: T('Concepts & Drafts', 'Концепты и драфты'),
-        text: T('Stage 03 is the core of our process. This is where we differ from a usual one.', 'Этап 03 — ядро нашего процесса. Здесь мы отличаемся от обычного.'),
-        to: 'workflow/stage-03'
-      },
-      {
-        label: T('Team rhythm', 'Ритм команды'),
-        text: T('Weekly meetings, Peer Review and the team chats.', 'Встречи, Peer Review и чаты команды.'),
-        to: 'rhythm'
-      },
-      {
-        label: T('AI tools', 'AI-инструменты'),
-        text: T('Everything we built and set up with AI, with links.', 'Всё, что мы сделали и настроили через AI, со ссылками.'),
-        to: 'tools'
-      },
-      {
-        label: T('Maestro', 'Maestro'),
-        text: T('Our AI product assistant: research, spec, wireframes, published tasks.', 'Наш AI-ассистент для продукта: ресерч, спека, вайрфреймы, опубликованные задачи.'),
-        to: 'tools/maestro'
-      },
-      {
-        label: T('AI in the design team', 'AI в дизайн-команде'),
-        text: T('An overview of what the team has built and set up around AI: goals and results.', 'Обзор того, что команда уже собрала и настроила вокруг AI: цели и результаты.'),
-        href: 'https://masrus.github.io/ai-in-design-team/'
-      },
-      {
-        label: T('Estimate a task', 'Оценить задачу'),
-        text: T('Count story points by the stages the task needs.', 'Посчитать story points по нужным задаче этапам.'),
-        to: 'tools/sp-calculator'
-      },
-      {
-        label: T('A word you do not know', 'Непонятное слово'),
-        text: T('Short definitions of our terms, at the bottom of this page.', 'Короткие определения наших слов, внизу этой страницы.'),
-        to: 'lost/terms'
-      }
-    ]
-  },
-  {
-    id: 'tasks',
-    title: T('Where tasks live', 'Где лежат задачи'),
-    intro: T(
-      'Tasks live in YouTrack, in the Design Team project group. Pick the project by direction.',
-      'Задачи живут в YouTrack, в группе проектов Design Team. Проект выбирается по направлению.'
-    ),
-    items: [
-      { label: T('MD', 'MD'), text: T('Design: Mobile. Mobile apps.', 'Design: Mobile. Мобильные приложения.'), href: `${YT}/MD` },
-      { label: T('DWM', 'DWM'), text: T('Design: cTrader Web, Mac, Windows. Everything about desktop cTrader.', 'Design: cTrader Web, Mac, Windows. Всё по десктопному cTrader.'), href: `${YT}/DWM` },
-      { label: T('DST', 'DST'), text: T('Design: Store. The web store and the store inside the app.', 'Design: Store. Веб-стор и стор внутри приложения.'), href: `${YT}/DST` },
-      { label: T('DC', 'DC'), text: T('Design: cAdmin. The broker back-office, and cBridge.', 'Design: cAdmin. Брокерский бэк-офис, там же cBridge.'), href: `${YT}/DC` },
-      { label: T('DSB', 'DSB'), text: T('Design: Sandbox. Our own broker, TopFX.', 'Design: Sandbox. Наш брокер TopFX.'), href: `${YT}/DSB` },
-      { label: T('XD', 'XD'), text: T('Branding Design. Branding and presentations only.', 'Branding Design. Только брендинг и подготовка презентаций.'), href: `${YT}/XD` },
-      { label: T('DSGN', 'DSGN'), text: T('The general design project and the team knowledge base.', 'Общий дизайнерский проект и база знаний команды.'), href: `${YT}/DSGN/articles/DSGN-A-5/DSGN-Knowledge-Base` }
-    ]
-  },
-  {
-    id: 'files',
-    title: T('Where files and design systems live', 'Где макеты и дизайн-системы'),
-    intro: T(
-      'Figma, team “Designers”. Folders follow the directions.',
-      'Figma, команда «Designers». Папки собраны по направлениям.'
-    ),
-    items: [
-      { heading: T('Mobile', 'Основное для мобайла') },
-      { label: T('Mobile', 'Мобилки'), text: T('Product files of the mobile direction.', 'Продуктовые файлы мобильного направления.'), href: `${FIGMA}/folder/178868209` },
-      { label: T('Design systems', 'Дизайн-системы'), text: T('Summer 2025, Atlas and the other libraries.', 'Summer 2025, Atlas и остальные библиотеки.'), href: `${FIGMA}/folder/234556274` },
-      { label: T('TopFX', 'TopFX'), text: T('Our own broker.', 'Наш собственный брокер.'), href: `${FIGMA}/folder/625607062` },
-      { heading: T('Nearby and useful', 'Рядом и полезно') },
-      { label: T('For work', 'For work'), text: T('Working drafts.', 'Рабочие черновики.'), href: `${FIGMA}/folder/542492516` },
-      { label: T('Chartix', 'Chartix'), text: T('Graphs and charts.', 'Графики и чарты.'), href: `${FIGMA}/folder/701997111` },
-      { label: T('Copy', 'Copy'), text: T('Texts and copywriting.', 'Тексты и копирайт.'), href: `${FIGMA}/folder/293521006` },
-      { label: T('Desktop & Web', 'Десктоп и веб'), text: T('cTrader Web, Windows.', 'cTrader Web, Windows.'), href: `${FIGMA}/folder/202845346` },
-      { label: T('Mac cTrader', 'Mac cTrader'), text: T('The desktop app for macOS.', 'Десктопное приложение под macOS.'), href: `${FIGMA}/folder/182017255` },
-      { heading: T('Other directions', 'Другие направления') },
-      { label: T('Store', 'Store'), text: T('The web store and the store inside the app.', 'Веб-стор и стор внутри приложения.'), href: `${FIGMA}/folder/178854089` },
-      { label: T('cTrader Admin', 'cTrader Admin'), text: T('The broker back-office.', 'Брокерский бэк-офис.'), href: `${FIGMA}/folder/292909951` },
-      { label: T('Marketing', 'Маркетинг'), text: T('Landings, emails, promo.', 'Лендинги, письма, промо.'), href: `${FIGMA}/folder/182390712` },
-      { label: T('HR and internal products', 'HR и внутренние продукты'), text: T('Internal company tools.', 'Внутренние инструменты компании.'), href: `${FIGMA}/folder/448025425` },
-      { label: T('Mailer', 'Mailer'), text: T('Email campaigns.', 'Почтовые рассылки.'), href: `${FIGMA}/folder/287379096` },
-      { heading: T('Teams', 'Команды') },
-      { label: T('Designers', 'Designers'), text: T('The main team. All the folders above are inside it.', 'Основная команда — все папки выше внутри неё.'), href: `${FIGMA}/team/1319984029441159338` },
-      { label: T('cBridge', 'cBridge'), text: T('A separate team: cBridge, antifraud, internal CRM.', 'Отдельная команда: cBridge, antifraud, внутренняя CRM.'), href: `${FIGMA}/team/1472694981105698297` },
-      { heading: T('Design systems', 'Дизайн-системы') },
-      {
-        label: T('DS cTrader Summer 2025', 'DS cTrader Summer 2025'),
-        text: T('The design system that ships in cTrader. The source of truth for product tasks.', 'Дизайн-система, которая реально используется в cTrader. Источник правды для продуктовых задач.')
-      },
-      {
-        label: T('Atlas', 'Atlas'),
-        text: T('The new design system, built for AI. It has drifted from Summer 2025 in places. If they differ, trust Summer 2025 and tell the team.', 'Новая дизайн-система, заточенная под AI. Местами разъехалась с Summer 2025. Видишь расхождение — считай правильным Summer 2025 и скажи команде.')
-      },
-      {
-        label: T('File structure', 'Структура файлов'),
-        text: T('Figma files follow JTBD scenarios, for example Discovery or Trading from Watchlist.', 'Файлы в Figma организованы по JTBD-сценариям, например Discovery или Trading from Watchlist.')
-      }
-    ]
-  },
-  {
-    id: 'apps',
-    title: T('Apps to try', 'Приложения'),
-    intro: T(
-      'Install them and go through the main flows. It is the quickest way to learn the screens you design.',
-      'Поставь и пройди основные сценарии. Это самый быстрый способ узнать экраны, которые мы проектируем.'
-    ),
-    items: [
-      {
-        label: T('cTrader', 'cTrader'),
-        text: T('The main app, on the App Store.', 'Основное приложение, App Store.'),
-        href: 'https://apps.apple.com/cy/app/ctrader-cfd-trading-charts/id767428811'
-      },
-      {
-        label: T('TopFX cTrader, App Store', 'TopFX cTrader, App Store'),
-        text: T('The TopFX version of cTrader. Compare its branding and user experience with the regular app.', 'Версия cTrader для TopFX. Сравни её брендинг и пользовательский опыт с обычным приложением.'),
-        href: 'https://apps.apple.com/cy/app/topfx-ctrader-forex-stocks/id850238682'
-      },
-      {
-        label: T('TopFX cTrader, Google Play', 'TopFX cTrader, Google Play'),
-        text: T('The same app on Android.', 'То же приложение на Android.'),
-        href: 'https://play.google.com/store/apps/details?id=com.topfx.ct'
-      }
-    ]
-  },
-  {
-    id: 'access',
-    title: T('Access', 'Доступы'),
-    items: [
-      {
-        label: T('VPN', 'VPN'),
-        text: T('Needed for the test environment and internal resources. Open the instruction to set it up.', 'Нужен для тестового стенда и внутренних ресурсов. Как настроить — в инструкции.'),
-        href: 'https://docs.google.com/document/d/1PV8mOzwxy8EsVnvHBqOd4dQQ76HICid62UAaef-lIjc/edit'
-      },
-      {
-        label: T('Mobbin', 'Mobbin'),
-        text: T('A shared team account. The login is in the designers chat.', 'Общий аккаунт команды, доступ лежит в чате дизайнеров.')
-      },
-      {
-        label: T('Maestro', 'Maestro'),
-        text: T('Install steps and tokens are on the Maestro card.', 'Установка и токены описаны на карточке Maestro.'),
-        to: 'tools/maestro'
-      },
-      {
-        label: T('Equipment and licences', 'Техника и лицензии'),
-        text: T('Create a task in YouTrack, project NOC.', 'Задача в YouTrack, проект NOC.'),
-        href: `${YT}/NOC`
-      }
-    ]
-  },
-  {
-    id: 'company',
-    title: T('About the company and Cyprus', 'Про компанию и Кипр'),
-    intro: T('Two internal materials. Both open only through VPN.', 'Два внутренних материала. Оба открываются только через VPN.'),
-    items: [
-      {
-        label: T('Benefits Directory', 'Benefits Directory'),
-        meta: T('VPN only', 'Только через VPN'),
-        text: T('Benefits for Spotware employees.', 'Бенефиты сотрудников Spotware.'),
-        href: 'https://studio.vibe.spotwa.re/product/pr-002-benefits-directory/'
-      },
-      {
-        label: T('Cyprus Guide', 'Cyprus Guide'),
-        meta: T('VPN only', 'Только через VPN'),
-        text: T('Life and adaptation in Cyprus for newcomers.', 'Жизнь и адаптация на Кипре для новичков.'),
-        href: 'https://studio.vibe.spotwa.re/general/cyprus-guide/'
-      }
-    ]
-  },
-  {
-    id: 'ask',
-    title: T('Where to ask', 'Где спросить'),
-    items: [
-      {
-        label: T('Chats and meetings', 'Чаты и встречи'),
-        text: T('Where the team talks and meets each week.', 'Где команда общается и встречается каждую неделю.'),
-        to: 'rhythm'
-      },
-      {
-        label: T('UX research', 'UX-исследования'),
-        text: T('Ask the UX researcher for research and interface testing. This role is not in the designers chat, so write directly.', 'К UX-исследователю — за исследованиями и тестированием интерфейсов. Этой роли нет в чате дизайнеров, пиши напрямую.')
-      },
-      {
-        label: T('AI questions', 'Вопросы про AI'),
-        text: T('Ask the designer who leads most of the team’s AI activities.', 'К дизайнеру, который ведёт большинство AI-активностей команды.')
-      },
-      {
-        label: T('OKR and reports', 'OKR и отчёты'),
-        text: T('The team table.', 'Таблица команды.'),
-        href: 'https://docs.google.com/spreadsheets/d/1DGNITe_tW3OqsJY0zDqxb6FjosqfMZhM9-J9RyLAlHk/edit?gid=586685272#gid=586685272'
-      },
-      {
-        label: T('HR portal', 'HR-портал'),
-        text: T('PeopleForce: profile, leave, documents, performance.', 'PeopleForce: профиль, отпуска, документы, performance.'),
-        href: 'https://spotware.peopleforce.io/'
-      },
-      {
-        label: T('Retros and boards', 'Ретро и доски'),
-        text: T('Miro.', 'Miro.')
-      }
-    ]
-  },
-  {
-    id: 'maestro',
-    title: T('Inside Maestro', 'Внутри Maestro'),
-    items: [
-      {
-        label: T('Knowledge base', 'База знаний'),
-        text: T('knowledge-base/: company, principles, users, team learnings.', 'knowledge-base/: company, principles, users, team-learnings.')
-      },
-      {
-        label: T('Trading glossary', 'Глоссарий трейдинга'),
-        text: T('knowledge-base/domain.md: trading terms. Useful in the first weeks.', 'knowledge-base/domain.md: трейдинговые термины. Пригодится в первые недели.')
-      },
-      {
-        label: T('Component index', 'Каталог компонентов'),
-        text: T('studio/.ds-index.md: every Atlas component with its props. The source of truth for props.', 'studio/.ds-index.md: все компоненты Atlas с пропсами. Источник правды по пропсам.')
-      }
-    ]
-  },
-  {
-    id: 'refs',
-    title: T('References', 'Референсы'),
-    items: [
-      { label: T('iOS', 'iOS'), text: T('Apple Human Interface Guidelines.', 'Apple Human Interface Guidelines.'), href: 'https://developer.apple.com/design/human-interface-guidelines/designing-for-ios' },
-      { label: T('Apple resources', 'Apple ресурсы'), text: T('SF Pro and more.', 'SF Pro и другое.'), href: 'https://developer.apple.com/design/resources/' },
-      { label: T('Android', 'Android'), text: T('Material Design 3.', 'Material Design 3.'), href: 'https://m3.material.io/' },
-      { label: T('Icons', 'Иконки'), text: T('Google Fonts Icons.', 'Google Fonts Icons.'), href: 'https://fonts.google.com/icons' },
-      { label: T('Team moodboard', 'Мудборд команды'), text: T('Pinterest.', 'Pinterest.'), href: 'https://ru.pinterest.com/mamyrin/mood-board-sw/' }
-    ]
-  }
-];
-
-const rhythmText = {
-  title: { en: 'Team rhythm', ru: 'Ритм команды' },
-  subtitle: {
-    en: 'How the team spends the week: the meetings where we show work, and the chats where we talk.',
-    ru: 'Как команда проводит неделю: встречи, где мы показываем работу, и чаты, где всё обсуждаем.'
-  }
-};
-
-const rhythmSections: LostSection[] = [
-  {
-    id: 'meetings',
-    title: T('Two regular team gatherings and a 1:1.', 'Два регулярных сбора команды и 1:1.'),
-    items: [
-      {
-        emoji: '🤟',
-        label: T('Design Planning', 'Design Planning'),
-        meta: T('Monday, 12:00–12:30', 'Понедельник, 12:00–12:30'),
-        text: T('Planning the design team’s week: who takes what, what is a priority, where help is needed.', 'Планирование работы дизайн-команды на неделю: кто что берёт, что в приоритете, где нужна помощь.')
-      },
-      {
-        emoji: '🍳',
-        label: T('We review designs, brainstorm and plan', 'Смотрим макеты, штурмим и планируем'),
-        meta: T('Friday, 17:00–18:00', 'Пятница, 17:00–18:00'),
-        text: T('We review designs together, discuss ideas and brainstorm. People bring finished and rough work here. It is the main place where the whole team discusses decisions.', 'Совместный просмотр макетов, обсуждение идей, мозговой штурм. Сюда приносят и готовое, и сырое — это основное место, где решения обсуждаются всей командой.')
-      },
-      {
-        label: T('1:1 with the team lead', '1:1 с руководителем'),
-        meta: T('Once a week', 'Раз в неделю'),
-        text: T('Work and non-work questions, plans, what gets in the way and what is missing. For specific projects we meet separately when needed.', 'Рабочие и нерабочие вопросы, планы, что мешает и чего не хватает. По конкретным проектам встречаемся отдельно, когда это нужно.')
-      },
-      {
-        label: T('Product Design Peer Review', 'Product Design Peer Review'),
-        meta: T('Once a week, in the chat', 'Раз в неделю, в чате'),
-        text: T('Each designer has their own day to post. Share your work: screens, findings, forks. Other teams take solutions from here, and reports are built from these posts.', 'У каждого дизайнера свой день публикации. Выкладывай наработки — экраны, находки, развилки. Отсюда другие команды берут решения, и из этих же постов собираются отчёты.')
-      }
-    ]
-  },
-  {
-    id: 'chats',
-    title: T('Where we talk', 'Где мы общаемся'),
-    intro: T('Telegram. Other work chats are added over time.', 'Telegram. В остальные рабочие чаты добавляют постепенно.'),
-    items: [
-      {
-        label: T('Product Design Peer Review', 'Product Design Peer Review'),
-        text: T('Scheduled posts of designs. Solutions for reuse come from here.', 'Публикация макетов по расписанию. Отсюда берутся решения для переиспользования.')
-      },
-      {
-        label: T('Inside SW', 'Inside SW'),
-        text: T('An internal channel for designers only.', 'Внутренний канал только для дизайнеров.')
-      },
-      {
-        label: T('TopFX CA, Website & Mobile — Design', 'TopFX CA, Website & Mobile — Design'),
-        text: T('The whole TopFX design team.', 'Вся дизайн-команда TopFX.')
-      },
-      {
-        label: T('Design: cBridge', 'Design: cBridge'),
-        text: T('cBridge, antifraud and the internal CRM.', 'cBridge, antifraud и внутренняя CRM.')
-      }
-    ]
-  }
-];
 
 const lostCard = 'bg-white rounded-3xl p-8 md:p-10 shadow-[0_4px_24px_rgba(0,0,0,0.06)]';
 const lostHeading = { fontSize: '1.5rem', fontWeight: 600, lineHeight: 1.2, letterSpacing: '-0.01em' } as const;
@@ -1994,12 +962,7 @@ function TableView({
   const ref = useRef(null);
   const isInView = useInView(ref, { once: true, margin: "-10%" });
 
-  const tableHeaders = {
-    stage: { en: 'Stage', ru: 'Этап' },
-    productAnalyst: { en: 'Product Analyst', ru: 'Продакт-аналитик' },
-    designer: { en: 'Designer', ru: 'Дизайнер' },
-    result: { en: 'Result', ru: 'Результат' }
-  };
+  const tableHeaders = workflowText.tableHeaders;
 
   return (
     <div>
@@ -2015,7 +978,7 @@ function TableView({
           paddingTop: '2rem'
         }}
       >
-        {language === 'ru' ? 'AI-First Design Workflow' : 'AI-First Design Workflow'}
+        {workflowText.tableTitle[language]}
       </h1>
       <p className="text-center text-[#6e6e73] mx-auto max-w-xl" style={{ fontSize: '1.125rem', lineHeight: 1.6 }}>
         {workflowLede[language]}
@@ -2211,45 +1174,15 @@ function SpCalculator({ language, onBack }: { language: Language; onBack: () => 
     setMainFlowSP(10);  setPrep(false);  setReview(false);
   };
 
-  const t = {
-    title:    { en: 'SP Calculator',                    ru: 'SP Calculator' },
-    subtitle: { en: 'Choose the workflow stages your task needs. SP are story points: 1 SP is about 4–5 hours, and one person has 16 SP per week.',
-                ru: 'Выберите этапы воркфлоу, которые нужны задаче. SP — story points: 1 SP это примерно 4–5 часов, на человека приходится 16 SP в неделю.' },
-    back:     { en: 'Tools',                            ru: 'Инструменты' },
-    total:    { en: 'Total',                            ru: 'Итого' },
-    reset:    { en: 'Reset',                            ru: 'Сбросить' },
-    warn16:   { en: 'Over 16 SP — won\'t fit in a week. Break it down.',
-                ru: 'Больше 16 SP — не влезет в неделю. Раздроби на части.' },
-    warnHalf: { en: `${fmt(total)} SP — over half a week. Consider splitting.`,
-                ru: `${fmt(total)} SP — больше половины недели. Стоит раздробить.` },
-  };
-
-  const stages: { key: string; title: string; sp: string; desc: string }[] = language === 'ru'
-    ? [
-        { key: 'brief',    title: '01 · Бриф',                   sp: 'до 0,5 SP',  desc: 'Согласовать проблему, цели и ограничения. Не больше часа.' },
-        { key: 'research', title: '02 · Ресерч и декомпозиция', sp: 'до 2 SP',  desc: 'Исследование задачи, уточнение требований, декомпозиция, построение основного сценария.' },
-        { key: 'draft',    title: '03 · Концепты и драфты',              sp: '~6 SP',    desc: 'Быстрая визуализация решения, проверка UX-гипотез. Грубый макет вручную или с AI.' },
-        { key: 'mainFlow', title: '04 · Дизайн (основной макет)',          sp: '2–16 SP',  desc: 'Детальная проработка main flow. Финальный макет основного пользовательского сценария.' },
-        { key: 'prep',     title: '05 · Передача в разработку',            sp: '~4 SP',    desc: 'Проработка corner cases, спецификация, подготовка состояний интерфейса.' },
-        { key: 'review',   title: '06 · Дизайн-ревью',                       sp: '1 SP',     desc: 'Проверка соответствия реализации макетам, фиксация расхождений.' },
-      ]
-    : [
-        { key: 'brief',    title: '01 · Brief',                  sp: 'up to 0.5 SP', desc: 'Align on the problem, goals and constraints. Up to one hour.' },
-        { key: 'research', title: '02 · Research & decomposition',    sp: 'up to 2 SP', desc: 'Clarify requirements, build main scenario, decompose into subtasks.' },
-        { key: 'draft',    title: '03 · Concepts & Drafts',                       sp: '~6 SP',      desc: 'Quick solution visualisation, UX hypothesis check. Rough mockup — manual or AI.' },
-        { key: 'mainFlow', title: '04 · Design (Main Flow)',                   sp: '2–16 SP',    desc: 'Detailed main flow design. Final mockups for the primary user scenario.' },
-        { key: 'prep',     title: '05 · Handoff to Dev',                    sp: '~4 SP',      desc: 'Corner cases, specs, interface states and details.' },
-        { key: 'review',   title: '06 · Design Review',               sp: '1 SP',       desc: 'Check implementation against mockups, log discrepancies.' },
-      ];
+  const t = calculatorText;
+  const stages = calculatorStages[language];
 
   const checkedMap: Record<string, boolean> = { brief, research, draft, mainFlow, prep, review };
   const setterMap: Record<string, (v: boolean) => void> = {
     brief: setBrief, research: setResearch, draft: setDraft, mainFlow: setMainFlow, prep: setPrep, review: setReview
   };
 
-  const quickPicks: { label: string; sp: number }[] = language === 'ru'
-    ? [{ label: 'Правка иконок', sp: 2 }, { label: 'Форма регистрации', sp: 6 }, { label: 'Корзина с состояниями', sp: 10 }, { label: 'Редизайн раздела', sp: 16 }]
-    : [{ label: 'Icon fix', sp: 2 }, { label: 'Registration form', sp: 6 }, { label: 'Cart with states', sp: 10 }, { label: 'Section redesign', sp: 16 }];
+  const quickPicks = calculatorQuickPicks[language];
 
   return (
     <section className="px-6 pb-32" style={{ paddingTop: 80 }}>
@@ -2344,7 +1277,7 @@ function SpCalculator({ language, onBack }: { language: Language; onBack: () => 
           <div className="max-w-2xl mx-auto px-6 pt-3" style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
             <p style={{ fontSize: '0.875rem', lineHeight: 1.5, paddingBottom: 10,
               color: total > 16 ? '#fca5a5' : '#fcd34d' }}>
-              {total > 16 ? t.warn16[language] : t.warnHalf[language]}
+              {total > 16 ? t.warn16[language] : t.warnHalf[language](fmt(total))}
             </p>
           </div>
         )}
@@ -2387,7 +1320,7 @@ function Footer({ language }: { language: Language }) {
         >
           <div className="text-center space-y-1">
             <p className="text-[#6e6e73]" style={{ fontSize: '1rem' }}>
-              {translations.footer.copyright[language]}
+              {footerText.copyright[language]}
             </p>
             <p style={{ fontSize: '0.875rem', color: '#6e6e73' }}>
               {'SW Design Team · ' + ['a.mamyrin', 'gmail.com'].join('@')}
